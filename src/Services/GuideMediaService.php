@@ -15,7 +15,9 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Pictures for the guide, kept on the default disk under guide/.
+ * Pictures for the guide, kept under guide/ on the guide's disk (the app's
+ * default disk unless the settings say otherwise). Each picture remembers the
+ * disk it was saved on, so it keeps showing after the storage setting changes.
  */
 class GuideMediaService
 {
@@ -56,6 +58,7 @@ class GuideMediaService
         return GuideMedia::create([
             'key' => Str::lower((string) Str::ulid()),
             'path' => $path,
+            'disk' => $this->diskName(),
             'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
             'mime_type' => $mime,
             'size' => $file->getSize(),
@@ -67,9 +70,10 @@ class GuideMediaService
 
     public function response(GuideMedia $media): StreamedResponse
     {
-        abort_unless($this->disk()->exists($media->path), 404);
+        $disk = $this->diskFor($media);
+        abort_unless($disk->exists($media->path), 404);
 
-        return $this->disk()->response($media->path, null, [
+        return $disk->response($media->path, null, [
             'Content-Type' => $media->mime_type,
             'Cache-Control' => 'private, max-age=86400',
             'X-Content-Type-Options' => 'nosniff',
@@ -129,7 +133,7 @@ class GuideMediaService
 
         if (! $dryRun) {
             foreach ($unused as $media) {
-                $this->disk()->delete($media->path);
+                $this->diskFor($media)->delete($media->path);
                 $media->delete();
             }
         }
@@ -153,5 +157,28 @@ class GuideMediaService
     public function disk(): Filesystem
     {
         return Storage::disk($this->diskName());
+    }
+
+    /** The disk a picture was saved on (pictures from before disks were noted use the current one). */
+    public function diskFor(GuideMedia $media): Filesystem
+    {
+        return Storage::disk($media->disk ?: $this->diskName());
+    }
+
+    /**
+     * How many pictures are on each disk.
+     *
+     * @return array<string,int>
+     */
+    public function countsByDisk(): array
+    {
+        $counts = [];
+
+        foreach (GuideMedia::query()->selectRaw('disk, count(*) as total')->groupBy('disk')->get() as $row) {
+            $disk = $row->disk ?: $this->diskName();
+            $counts[$disk] = ($counts[$disk] ?? 0) + (int) $row->total;
+        }
+
+        return $counts;
     }
 }

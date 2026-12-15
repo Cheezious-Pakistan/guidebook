@@ -3,6 +3,7 @@
 namespace Cheezious\Guide\Console;
 
 use Cheezious\Guide\Services\GuideMediaService;
+use Cheezious\Guide\Support\Settings;
 use Illuminate\Console\Command;
 
 class PruneGuideMedia extends Command
@@ -11,9 +12,11 @@ class PruneGuideMedia extends Command
 
     protected $description = 'Delete guide pictures that no page, draft or kept version uses any more';
 
-    public function handle(GuideMediaService $media): int
+    public function handle(GuideMediaService $media, Settings $settings): int
     {
-        $count = $media->prune(now()->subDay(), (bool) $this->option('dry-run'));
+        $settings->apply();
+
+        $count = $media->prune(now()->subDays(max(1, (int) config('guide.prune_after_days', 1))), (bool) $this->option('dry-run'));
 
         $this->info($this->option('dry-run')
             ? "{$count} unused guide picture(s) would be deleted."

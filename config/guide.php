@@ -85,9 +85,11 @@ return [
         'mimes' => ['png', 'jpg', 'jpeg', 'webp', 'gif'],
     ],
 
-    // Published versions kept per page; pictures nothing uses are deleted daily.
+    // Published versions kept per page; pictures nothing uses are deleted daily,
+    // once they are prune_after_days old (new uploads may not be in a saved draft yet).
     'revisions_kept' => (int) env('GUIDE_REVISIONS_KEPT', 20),
     'prune_media' => true,
+    'prune_after_days' => 1,
 
     // Pages anyone can read without logging in.
     'public' => [
@@ -97,10 +99,20 @@ return [
     ],
 
     // Link to the guide on the log in screen (only when a page is public).
+    // position: form (under the log in form), top (top right of the page) or bottom.
     'login_link' => [
         'enabled' => true,
         'route' => 'login',
         'text' => 'Need help? Read the guide',
+        'position' => 'form',
+    ],
+
+    // A Help button on every screen of the app, for people who can read the guide.
+    // position: bottom-right or bottom-left.
+    'help_button' => [
+        'enabled' => false,
+        'text' => 'Help',
+        'position' => 'bottom-right',
     ],
 
     /*

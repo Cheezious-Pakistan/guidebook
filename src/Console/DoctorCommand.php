@@ -3,6 +3,7 @@
 namespace Cheezious\Guide\Console;
 
 use Cheezious\Guide\Support\Health;
+use Cheezious\Guide\Support\Settings;
 use Illuminate\Console\Command;
 
 class DoctorCommand extends Command
@@ -13,8 +14,10 @@ class DoctorCommand extends Command
 
     protected $description = 'Check that the guide is set up right, with a fix for anything that is not';
 
-    public function handle(Health $health): int
+    public function handle(Health $health, Settings $settings): int
     {
+        $settings->apply();
+
         $checks = $health->checks(! $this->option('no-storage-test'));
         $failed = count(array_filter($checks, fn ($c) => $c['status'] === Health::FAIL));
 

@@ -84,7 +84,26 @@ Admins are found automatically (`access.admin = auto`), in this order:
 
 Use `@guidecan('create_guide')` in Blade to check a guide permission the same way the guide does (admins always pass).
 
-## Settings
+## Settings screen
+
+Admins find **Settings** at the top of the guide manager (`/guide/manage/settings`). Nobody else can open it. Each section saves on its own, and a saved value overrides `config/guide.php` until it is reset ("Use that" next to a value, or "Reset to config" for a section). Changes are written to the activity log; secrets never are.
+
+| Section | What it does |
+|---|---|
+| Overview | The same checks as `guide:doctor`, with a fix for each problem, and a storage test |
+| Appearance | Colours, corners, font, app name, logo and front page text, with a live preview and readability figures. "Match this app" fills in what `guide:install` finds in the app's stylesheets |
+| Where it shows | The menu link status, the log in link (under the form, top right or bottom of the page) and a Help button on every screen (bottom right or left) |
+| Who can use it | Which roles may read, add, change, delete and publish (the same permissions as the app's Roles screen), and other layouts for some readers |
+| Picture storage | The app's storage, another disk the app has, or a separate S3 or MinIO bucket. Saving tests the storage first. Each picture remembers its disk, so pictures saved before a change keep showing |
+| History and cleanup | Versions kept per page, daily cleanup of unused pictures and how long new ones are left alone, and a "delete now" button |
+| Public pages | Allowed or not, the visitor limit per minute, and search engine blocking |
+| "Go to" screens | The app's screens writers can link to, with the name on each button |
+
+A separate bucket's access key and secret are stored encrypted with the app key (`APP_KEY`) and never shown again. A separate bucket needs `league/flysystem-aws-s3-v3` in the app; Cheezious apps already have it.
+
+Settings are read from the database on each guide screen, so every server and worker sees a change at once. An app's published `config/guide.php` from an older version gets newer options filled in from the package.
+
+## Config file
 
 All options live in `config/guide.php`, each with a short explanation. The main ones:
 
@@ -100,8 +119,10 @@ All options live in `config/guide.php`, each with a short explanation. The main 
 | `storage.disk`, `storage.path` | Where pictures are kept (`GUIDE_DISK`) |
 | `media` | Largest picture size and allowed types |
 | `revisions_kept` | Published versions kept per page (`GUIDE_REVISIONS_KEPT`, default 20) |
+| `prune_media`, `prune_after_days` | Daily cleanup of pictures no page uses, once they are this many days old (default 1) |
+| `help_button` | A Help button on every screen for people who can read the guide (off by default) |
 | `public` | Public pages on or off, visitor rate limit, search engine blocking |
-| `login_link` | The link on the log in screen |
+| `login_link` | The link on the log in screen: on or off, its text, and where it goes (`form`, `top` or `bottom`) |
 | `activity_log` | Writing guide actions to the app's activity log |
 
 ### Theme
@@ -123,7 +144,7 @@ When at least one published page is public, visitors see "Need help? Read the gu
 
 ## Scheduled cleanup
 
-`guide:prune-media` deletes pictures that no page, draft or kept version uses, once they are a day old. It runs daily through the app's scheduler when `prune_media` is on. Try it with `--dry-run`.
+`guide:prune-media` deletes pictures that no page, draft or kept version uses, once they are `prune_after_days` old (a day by default). It runs daily through the app's scheduler when `prune_media` is on. Try it with `--dry-run`.
 
 ## Building apps in Docker
 

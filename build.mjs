@@ -9,7 +9,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 
 await build({
-    entryPoints: { reader: `${src}/reader.js`, editor: `${src}/editor.js`, manager: `${src}/manager.js` },
+    entryPoints: { reader: `${src}/reader.js`, editor: `${src}/editor.js`, manager: `${src}/manager.js`, settings: `${src}/settings.js` },
     bundle: true,
     minify: true,
     format: 'iife',
@@ -22,7 +22,7 @@ await build({
 // Styles: base (scoped reset and controls) + reader; the editor and manager add theirs
 writeFileSync(`${out}/guide.css`, [`${src}/base.css`, `${src}/reader.css`].map((f) => readFileSync(f, 'utf8')).join('\n'));
 writeFileSync(`${out}/editor.css`, readFileSync(`${src}/editor.css`, 'utf8'));
-writeFileSync(`${out}/login.css`, readFileSync(`${src}/login.css`, 'utf8'));
+writeFileSync(`${out}/app-pages.css`, readFileSync(`${src}/app-pages.css`, 'utf8'));
 
 // Icons: only the ones the guide uses, as one SVG sprite (Bootstrap Icons, MIT)
 const used = new Set();

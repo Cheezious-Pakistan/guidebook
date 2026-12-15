@@ -19,8 +19,9 @@
         "spatie/laravel-permission": "^6.0"
     },
     "require-dev": {
-        "orchestra/testbench": "^10.0|^11.0",
-        "laravel/pint": "^1.18"
+        "laravel/pint": "^1.18",
+        "league/flysystem-aws-s3-v3": "^3.0",
+        "orchestra/testbench": "^10.0|^11.0"
     },
     "autoload": {
         "psr-4": {
@@ -47,5 +48,8 @@
         "sort-packages": true
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "suggest": {
+        "league/flysystem-aws-s3-v3": "Lets the Settings screen keep pictures in a separate S3 or MinIO bucket."
+    }
 }

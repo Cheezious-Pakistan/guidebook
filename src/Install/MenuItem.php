@@ -93,7 +93,7 @@ final class MenuItem
     {
         $links = [];
 
-        $anchors = array_merge(...array_map(fn ($file) => $this->anchors((string) file_get_contents($file)), $this->files() ?: ['']));
+        $anchors = array_merge([], ...array_map(fn ($file) => $this->anchors((string) file_get_contents($file)), $this->files()));
         // Menu items first, so a screen gets its menu name rather than a logo's
         usort($anchors, fn ($a, $b) => $b['menu'] <=> $a['menu']);
 

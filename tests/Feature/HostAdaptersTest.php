@@ -170,9 +170,9 @@ class HostAdaptersTest extends TestCase
         ]);
 
         $html = $this->get(route('login'))->assertOk()->getContent();
-        $this->assertStringContainsString('<p class="g-login-link"><a href="'.route('guide.index').'" class="auth-link">', $html);
-        $this->assertMatchesRegularExpression('#</form><p class="g-login-link">#', $html);
-        $this->assertMatchesRegularExpression('#login\.css\?v=[0-9a-f]+"></head>#', $html);
+        $this->assertStringContainsString('<p class="g-login-link is-form"><a href="'.route('guide.index').'" class="auth-link">', $html);
+        $this->assertMatchesRegularExpression('#</form><p class="g-login-link is-form">#', $html);
+        $this->assertMatchesRegularExpression('#app-pages\.css\?v=[0-9a-f]+"></head>#', $html);
 
         $this->actingAs($this->plainUser())->get(route('login'))->assertDontSee('Read the guide');
 

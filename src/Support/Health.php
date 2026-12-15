@@ -7,6 +7,7 @@ use Cheezious\Guide\Install\MenuItem;
 use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Services\GuideMediaService;
 use Cheezious\Guide\Services\GuideReader;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -149,39 +150,56 @@ class Health
     private function storage(bool $probe): array
     {
         $disk = $this->media->diskName();
-        $settings = (array) config("filesystems.disks.{$disk}", []);
-        $env = $this->scan->storageEnv($disk)['disk'];
-        $where = match ($settings['driver'] ?? null) {
-            's3' => 'bucket '.($settings['bucket'] ?? '?').(! empty($settings['endpoint']) ? ' at '.$settings['endpoint'] : ' on AWS').
-                (empty($settings['key']) ? ', no access key set' : ', access key set'),
-            'local' => 'folder '.($settings['root'] ?? '?'),
-            default => 'driver '.($settings['driver'] ?? 'unknown'),
-        };
-        $from = $env ? ' Set by '.implode(', ', array_unique(array_values(array_intersect_key($env, array_flip(['bucket', 'endpoint', 'region', 'key']))))).'.' : '';
-        $detail = "Pictures go to disk \"{$disk}\" ({$where}), under ".trim((string) config('guide.storage.path', 'guide'), '/').'/.'.$from;
 
-        if ($settings === []) {
-            return [self::FAIL, 'Picture storage', "The disk \"{$disk}\" is not in config/filesystems.php.", 'Set GUIDE_DISK to one of the disks in config/filesystems.php'];
+        if (config("filesystems.disks.{$disk}") === null) {
+            return [self::FAIL, 'Picture storage', "The disk \"{$disk}\" is not in config/filesystems.php.", 'Set GUIDE_DISK to one of the disks in config/filesystems.php, or choose storage on the Settings screen'];
         }
+
+        $detail = 'Pictures go to '.$this->describeDisk($disk).', under '.trim((string) config('guide.storage.path', 'guide'), '/').'/.';
 
         if (! $probe) {
             return [self::INFO, 'Picture storage', $detail, null];
         }
 
+        $problem = $this->probe($this->media->disk());
+
+        return $problem === null
+            ? [self::OK, 'Picture storage', $detail.' A test file was saved, read and deleted.', null]
+            : [self::FAIL, 'Picture storage', $detail.' '.$problem, 'Check the storage settings named above'];
+    }
+
+    /** A disk in plain words: where it keeps files and which env variables set it. Never shows secrets. */
+    public function describeDisk(string $disk): string
+    {
+        $settings = (array) config("filesystems.disks.{$disk}", []);
+        $env = $disk === Settings::CUSTOM_DISK ? [] : $this->scan->storageEnv($disk)['disk'];
+        $from = fn (string $key) => isset($env[$key]) ? " ({$env[$key]})" : '';
+        $name = $disk === Settings::CUSTOM_DISK ? 'the separate bucket set on the Settings screen' : "disk \"{$disk}\"";
+
+        return $name.match ($settings['driver'] ?? null) {
+            's3' => ': bucket '.($settings['bucket'] ?? 'not set').$from('bucket')
+                .(! empty($settings['endpoint']) ? ' at '.$settings['endpoint'].$from('endpoint') : ' on AWS')
+                .', access key '.(empty($settings['key']) ? 'missing' : 'set').$from('key'),
+            'local' => ': the folder '.($settings['root'] ?? 'not set'),
+            null => ', which is not set up',
+            default => ' ('.$settings['driver'].')',
+        };
+    }
+
+    /** Saves, reads and deletes a small test file. Null when that works, otherwise what went wrong. */
+    public function probe(Filesystem $disk): ?string
+    {
         $file = trim((string) config('guide.storage.path', 'guide'), '/').'/.health-'.Str::random(12).'.txt';
 
         try {
-            $disk = $this->media->disk();
             $written = $disk->put($file, 'guide health check');
             $read = $written && $disk->get($file) === 'guide health check';
             $disk->delete($file);
         } catch (Throwable $e) {
-            return [self::FAIL, 'Picture storage', $detail.' Saving a test file failed: '.Str::limit($e->getMessage(), 200), 'Check the storage settings named above'];
+            return 'Saving a test file failed: '.Str::limit(preg_replace('/\s+/', ' ', $e->getMessage()), 200);
         }
 
-        return $read
-            ? [self::OK, 'Picture storage', $detail.' A test file was saved, read and deleted.', null]
-            : [self::FAIL, 'Picture storage', $detail.' A test file could not be saved and read back.', 'Check the storage settings named above'];
+        return $read ? null : 'A test file could not be saved and read back.';
     }
 
     private function menu(): array

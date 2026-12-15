@@ -12,6 +12,7 @@ class GuideMedia extends Model
     protected $fillable = [
         'key',
         'path',
+        'disk',
         'original_name',
         'mime_type',
         'size',

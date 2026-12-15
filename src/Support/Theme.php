@@ -13,7 +13,7 @@ class Theme
 {
     public function tokens(): array
     {
-        $t = array_merge((array) config('guide.theme', []), app(Settings::class)->get('theme', []));
+        $t = (array) config('guide.theme', []);
         $accent = $this->hex($t['accent'] ?? '#2F6B4F');
         $ink = $this->hex($t['ink'] ?? '#1D2A2F');
         $surface = $this->hex($t['surface'] ?? '#FFFFFF');
@@ -56,7 +56,7 @@ class Theme
 
     public function fontUrl(): ?string
     {
-        $url = app(Settings::class)->get('theme.font_url', config('guide.theme.font_url'));
+        $url = config('guide.theme.font_url');
 
         return is_string($url) && str_starts_with($url, 'https://') ? $url : null;
     }

@@ -1,0 +1,107 @@
+/* What the package adds to the app's own pages: the guide link on the log in screen and the Help button. */
+
+.g-login-link {
+    margin: 16px 0 0;
+    text-align: center;
+}
+
+.g-login-link.is-top {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 1040;
+    margin: 0;
+}
+
+.g-login-link.is-bottom {
+    margin: 24px 0;
+}
+
+.g-login-link-a {
+    font-weight: 600;
+    color: inherit;
+    text-underline-offset: 3px;
+}
+
+.g-help-button {
+    position: fixed;
+    bottom: 20px;
+    z-index: 1040;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-family: var(--guide-font, inherit);
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--guide-on-accent, #fff);
+    text-decoration: none;
+    background: var(--guide-accent, #2F6B4F);
+    border-radius: 999px;
+    box-shadow: 0 6px 18px rgba(16, 24, 32, .18), 0 1px 3px rgba(16, 24, 32, .12);
+    transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
+}
+
+.g-help-button.is-bottom-right {
+    right: 20px;
+}
+
+.g-help-button.is-bottom-left {
+    left: 20px;
+}
+
+.g-help-button:hover {
+    color: var(--guide-on-accent, #fff);
+    background: var(--guide-accent-strong, #24533D);
+    box-shadow: 0 8px 22px rgba(16, 24, 32, .22), 0 1px 3px rgba(16, 24, 32, .12);
+}
+
+.g-help-button:focus-visible {
+    outline: 3px solid var(--guide-accent-text, #2F6B4F);
+    outline-offset: 3px;
+}
+
+.g-help-button .g-icon {
+    width: 1.15em;
+    height: 1.15em;
+    fill: currentColor;
+}
+
+@media (max-width: 575.98px) {
+    .g-help-button {
+        bottom: 14px;
+        min-height: 44px;
+        padding: 10px 14px;
+    }
+
+    .g-help-button.is-bottom-right {
+        right: 14px;
+    }
+
+    .g-help-button.is-bottom-left {
+        left: 14px;
+    }
+
+    .g-help-button span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .g-help-button {
+        transition: none;
+    }
+}
+
+@media print {
+    .g-help-button,
+    .g-login-link.is-top {
+        display: none;
+    }
+}

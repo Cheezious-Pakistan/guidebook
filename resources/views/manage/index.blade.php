@@ -9,6 +9,9 @@
             </div>
             <div class="gm-head-actions">
                 <a href="{{ route('guide.index') }}" class="g-btn"><x-guide::icon name="book" /> Open the guide</a>
+                @if ($guideAccess->isAdmin(auth()->user()))
+                    <a href="{{ route('guide.settings') }}" class="g-btn"><x-guide::icon name="gear" /> Settings</a>
+                @endif
                 @guidecan('create_guide')
                     <button type="button" class="g-btn is-primary" data-g-open="addChapter">
                         <x-guide::icon name="plus-lg" /> Add chapter
