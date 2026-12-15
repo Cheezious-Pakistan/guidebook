@@ -1,0 +1,19 @@
+{
+  "name": "cheezious-laravel-guide-assets",
+  "private": true,
+  "description": "Builds the guide's browser files into dist/. The built files are committed, so apps never run npm for the guide.",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "sortablejs": "1.15.7"
+  },
+  "devDependencies": {
+    "bootstrap-icons": "1.11.3",
+    "esbuild": "0.25.12"
+  }
+}

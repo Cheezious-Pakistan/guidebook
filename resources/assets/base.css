@@ -1,0 +1,421 @@
+/* Laravel guide package: scoped base and shared controls. Colours come from theme.css (--guide-*). */
+
+.guide,
+.ge,
+.gm,
+.g-dialog,
+.g-toasts,
+.guide-public {
+    font-family: var(--guide-font, inherit);
+    color: var(--guide-ink);
+    -webkit-font-smoothing: antialiased;
+}
+
+.guide *,
+.guide *::before,
+.guide *::after,
+.ge *,
+.ge *::before,
+.ge *::after,
+.gm *,
+.gm *::before,
+.gm *::after,
+.g-dialog *,
+.g-dialog *::before,
+.g-dialog *::after,
+.guide-public *,
+.guide-public *::before,
+.guide-public *::after {
+    box-sizing: border-box;
+}
+
+:where(.guide, .ge, .gm, .g-dialog) :where(button, input, select, textarea) {
+    font: inherit;
+    color: inherit;
+}
+
+:where(.guide, .ge, .gm, .g-dialog) :where(h1, h2, h3, h4, p, ol, ul, figure) {
+    margin-top: 0;
+}
+
+:where(.guide, .ge, .gm, .g-dialog) button {
+    cursor: pointer;
+}
+
+:where(.guide, .ge, .gm, .g-dialog) :where(a) {
+    color: var(--guide-accent-text);
+    text-underline-offset: 3px;
+}
+
+:where(.guide, .ge, .gm, .g-dialog) :focus-visible {
+    outline: none;
+    box-shadow: var(--guide-focus);
+}
+
+.g-icon {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    flex: none;
+    vertical-align: -.125em;
+    fill: currentColor;
+}
+
+.g-sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+/* Buttons */
+.g-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 7px 14px;
+    font-size: .9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--guide-ink);
+    text-decoration: none;
+    white-space: nowrap;
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: var(--guide-radius);
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.g-btn:hover {
+    color: var(--guide-ink);
+    background: var(--guide-hover);
+}
+
+.g-btn.is-primary {
+    color: var(--guide-on-accent);
+    background: var(--guide-accent);
+    border-color: var(--guide-accent);
+}
+
+.g-btn.is-primary:hover {
+    color: var(--guide-on-accent);
+    background: var(--guide-accent-strong);
+    border-color: var(--guide-accent-strong);
+}
+
+.g-btn.is-danger {
+    color: #fff;
+    background: var(--guide-danger);
+    border-color: var(--guide-danger);
+}
+
+.g-btn.is-small {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: .875rem;
+}
+
+.g-btn:disabled,
+.g-btn[aria-disabled="true"] {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+.g-icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    color: var(--guide-muted);
+    text-decoration: none;
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: var(--guide-radius);
+    transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+
+.g-icon-btn:hover {
+    color: var(--guide-ink);
+    background: var(--guide-hover);
+}
+
+.g-icon-btn.is-danger {
+    color: var(--guide-danger);
+}
+
+.g-icon-btn.is-danger:hover {
+    background: color-mix(in srgb, var(--guide-danger) 8%, var(--guide-surface));
+    border-color: color-mix(in srgb, var(--guide-danger) 30%, var(--guide-surface));
+}
+
+/* Form fields */
+.g-field {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.g-field:last-child {
+    margin-bottom: 0;
+}
+
+.g-label {
+    font-size: .875rem;
+    font-weight: 600;
+    color: var(--guide-ink);
+}
+
+.g-help {
+    font-size: .8125rem;
+    line-height: 1.45;
+    color: var(--guide-muted);
+}
+
+.g-input,
+.g-select {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    font-size: .9375rem;
+    line-height: 1.4;
+    color: var(--guide-ink);
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: var(--guide-radius);
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.g-input.is-small {
+    min-height: 32px;
+    padding: 5px 10px;
+    font-size: .875rem;
+}
+
+.g-select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--guide-muted) 50%), linear-gradient(135deg, var(--guide-muted) 50%, transparent 50%);
+    background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+}
+
+.g-input:focus,
+.g-select:focus {
+    outline: none;
+    border-color: var(--guide-accent);
+    box-shadow: var(--guide-focus);
+}
+
+.g-input::placeholder {
+    color: var(--guide-muted);
+    opacity: .85;
+}
+
+/* Status badges */
+.g-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    border-radius: 999px;
+}
+
+.g-badge .g-icon {
+    width: .55em;
+    height: .55em;
+}
+
+.g-badge.is-success {
+    color: #1E6B45;
+    background: #E3F2E9;
+}
+
+.g-badge.is-warning {
+    color: #7A5310;
+    background: #F8EDD5;
+}
+
+.g-badge.is-muted {
+    color: var(--guide-muted);
+    background: var(--guide-hover);
+}
+
+/* Spinner */
+.g-spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: g-spin .75s linear infinite;
+}
+
+@keyframes g-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Dialogs */
+.g-dialog {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    padding: 0;
+    color: var(--guide-ink);
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: calc(var(--guide-radius) + 4px);
+    box-shadow: 0 24px 64px color-mix(in srgb, var(--guide-ink) 28%, transparent);
+}
+
+.g-dialog[open] {
+    animation: g-dialog-in .2s var(--guide-ease, ease-out);
+}
+
+.g-dialog::backdrop {
+    background: color-mix(in srgb, var(--guide-ink) 45%, transparent);
+}
+
+.g-dialog-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--guide-line);
+}
+
+.g-dialog-head h2 {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+
+.g-dialog-body {
+    padding: 18px 20px;
+}
+
+.g-dialog-body p:last-child {
+    margin-bottom: 0;
+}
+
+.g-dialog-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--guide-line);
+}
+
+@keyframes g-dialog-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* Small menu (Preview as...) */
+.g-menu {
+    position: relative;
+}
+
+.g-menu > summary {
+    list-style: none;
+}
+
+.g-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.g-menu-list {
+    position: absolute;
+    right: 0;
+    z-index: 30;
+    min-width: 240px;
+    max-height: 60vh;
+    margin: 6px 0 0;
+    padding: 6px;
+    overflow-y: auto;
+    list-style: none;
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: var(--guide-radius);
+    box-shadow: 0 14px 36px color-mix(in srgb, var(--guide-ink) 18%, transparent);
+}
+
+.g-menu-list a {
+    display: block;
+    padding: 8px 10px;
+    font-size: .9375rem;
+    color: var(--guide-ink);
+    text-decoration: none;
+    border-radius: 6px;
+}
+
+.g-menu-list a:hover {
+    background: var(--guide-hover);
+}
+
+.g-menu-head {
+    padding: 6px 10px 4px;
+    font-size: .75rem;
+    font-weight: 700;
+    color: var(--guide-muted);
+}
+
+.g-menu-rule {
+    height: 1px;
+    margin: 6px 4px;
+    background: var(--guide-line);
+}
+
+/* Messages */
+.g-toasts {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 2000;
+    display: grid;
+    gap: 8px;
+    width: min(380px, calc(100vw - 32px));
+}
+
+.g-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    font-size: .9375rem;
+    line-height: 1.45;
+    background: var(--guide-surface);
+    border: 1px solid var(--guide-line);
+    border-radius: var(--guide-radius);
+    box-shadow: 0 12px 30px color-mix(in srgb, var(--guide-ink) 16%, transparent);
+    animation: g-dialog-in .2s ease-out;
+}
+
+.g-toast.is-success .g-icon { color: #1E6B45; }
+.g-toast.is-error .g-icon { color: var(--guide-danger); }
+.g-toast.is-warning .g-icon { color: #7A5310; }
+
+@media (prefers-reduced-motion: reduce) {
+    .g-dialog[open],
+    .g-toast {
+        animation: none;
+    }
+
+    .g-spinner {
+        animation-duration: 2s;
+    }
+}
