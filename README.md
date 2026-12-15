@@ -26,27 +26,44 @@ The package is private. Give Composer a GitHub token that can read `Cheezious-Pa
 composer config --global github-oauth.github.com <token>
 ```
 
-Add the repository and install:
+Add the repository, install, and let the guide set itself up:
 
 ```bash
 composer config repositories.laravel-guide vcs https://github.com/Cheezious-Pakistan/laravel-guide
 composer require cheezious/laravel-guide
-php artisan migrate
+php artisan guide:install
 ```
 
-Migrating does the rest:
+`guide:install` reads the app's own files and shows what it found before changing anything:
 
-- Creates the guide tables (`guide_chapters`, `guide_pages`, `guide_page_revisions`, `guide_media`).
-- Creates the permissions `view_guide`, `create_guide`, `update_guide`, `delete_guide` and `change_guide_status`. When the app keeps permissions in a `modules` table, they get their own "Guide Management" module so the Roles screen shows them together.
-- Lets every existing role read the guide (`access.readers_on_install`).
+- **Layout:** the layout most pages extend, the section it yields for content, and any other layouts (for `layout.rules`).
+- **Look:** the main colour from the app's `.btn-primary` (or its brand colour variable), text, page, card and line colours, corners and font from the stylesheets the layout loads, and the web font link. Light text on a dark page is not taken for the guide's text.
+- **Fit:** the height of the app's sticky top bar and the padding around its content, so the guide's contents stay in view under the top bar.
+- **Screens:** the screens the menu links to, with their menu names, for "Go to" buttons.
+- **Also reported:** how admins are recognised, whether permissions are grouped in modules, where activity is logged, which disk pictures go to (bucket and endpoint, never secrets), and seeders that delete permissions they do not list.
 
-The guide is then at `/guide`, and writers manage it at `/guide/manage`. Add a menu item pointing at `route('guide.index')`, shown with `@guidecan('view_guide')`.
+Then it:
 
-To change the defaults, publish the config:
+1. Writes `config/guide.php`: the package config with what was found filled in, a note next to each value saying where it came from, and a summary at the top. An existing file is kept unless you agree to replace it (or pass `--force`).
+2. Creates the guide tables and permissions if they are not there yet. The permissions are `view_guide`, `create_guide`, `update_guide`, `delete_guide` and `change_guide_status`. When the app keeps permissions in a `modules` table, they get their own "Guide Management" module so the Roles screen shows them together.
+3. Lets every role read the guide when no role can yet.
+4. Shows a Guide menu item, a copy of the last item of the app's menu with the guide's address, a book icon and `@guidecan('view_guide')` around it, and adds it where the menu ends once you agree.
+
+Options: `--dry-run` shows everything and changes nothing, `--yes` accepts every suggestion, `--no-menu` leaves the menu alone, `--force` replaces an existing `config/guide.php`.
+
+Plain `php artisan migrate` also works: it creates the tables and permissions and lets existing roles read. The guide is at `/guide`, and writers manage it at `/guide/manage`.
+
+## Checking the setup
 
 ```bash
-php artisan vendor:publish --tag=guide-config
+php artisan guide:doctor
 ```
+
+Checks the tables, permissions, who can read, how admins are recognised, the layout, the guide's styles and scripts, picture storage (it saves, reads and deletes a test file; skip with `--no-storage-test`), the menu link, public pages, "Go to" screens, permission seeders, the activity log and picture cleanup. Each problem comes with its fix. It exits with an error when something stops the guide from working, so it can run in a deploy. `--json` prints the checks for other tools.
+
+### Seeders that delete permissions
+
+Some permission seeders delete every module or permission they do not list, which would remove the guide's on every deploy. The guide notes who holds each of its permissions before `migrate` and `db:seed`, and afterwards creates any that are missing and gives them back. Turn this off with `access.self_heal`.
 
 ## Who can do what
 

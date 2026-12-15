@@ -34,6 +34,12 @@ class Assets
         return isset(self::manifest()[$file]) ? self::dist().'/'.$file : null;
     }
 
+    /** @return array<int,string> */
+    public static function files(): array
+    {
+        return array_keys(self::manifest());
+    }
+
     public static function type(string $file): string
     {
         return self::TYPES[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream';

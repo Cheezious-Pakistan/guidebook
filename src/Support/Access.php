@@ -44,6 +44,21 @@ class Access
         return $user->getRoleNames()->intersect((array) config('guide.access.admin_roles', ['Super Admin']))->isNotEmpty();
     }
 
+    /** The admin rule in use, in plain words. */
+    public function describe(): string
+    {
+        $rule = config('guide.access.admin', 'auto');
+        $model = config('auth.providers.users.model');
+        $names = implode(', ', (array) config('guide.access.admin_roles', ['Super Admin']));
+
+        return match (true) {
+            is_callable($rule) => 'a rule set in config/guide.php',
+            $rule === 'auto' && is_string($model) && method_exists($model, 'isAdmin') => "the app's own check (".class_basename($model).'::isAdmin())',
+            $this->rolesHaveAdminFlag() => "roles marked as admin (is_admin), or named {$names}",
+            default => "roles named {$names}",
+        };
+    }
+
     public function roleIsAdmin(Model $role): bool
     {
         return ($this->rolesHaveAdminFlag() && (bool) $role->is_admin)

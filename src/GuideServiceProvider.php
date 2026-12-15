@@ -2,19 +2,26 @@
 
 namespace Cheezious\Guide;
 
+use Cheezious\Guide\Console\DoctorCommand;
+use Cheezious\Guide\Console\InstallCommand;
 use Cheezious\Guide\Console\PruneGuideMedia;
 use Cheezious\Guide\Http\Middleware\AddGuideLinkToLogin;
+use Cheezious\Guide\Install\AppScan;
 use Cheezious\Guide\Support\Access;
 use Cheezious\Guide\Support\ActivityLog;
 use Cheezious\Guide\Support\Layout;
+use Cheezious\Guide\Support\PermissionGuard;
 use Cheezious\Guide\Support\Permissions;
 use Cheezious\Guide\Support\Settings;
 use Cheezious\Guide\Support\Theme;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -25,9 +32,11 @@ class GuideServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../config/guide.php', 'guide');
 
-        foreach ([Access::class, Permissions::class, ActivityLog::class, Layout::class, Settings::class, Theme::class] as $class) {
+        foreach ([Access::class, Permissions::class, ActivityLog::class, Layout::class, Settings::class, Theme::class, PermissionGuard::class] as $class) {
             $this->app->singleton($class);
         }
+
+        $this->app->bind(AppScan::class, fn ($app) => new AppScan($app->basePath()));
     }
 
     public function boot(): void
@@ -54,7 +63,11 @@ class GuideServiceProvider extends ServiceProvider
         $this->app->make(Kernel::class)->appendMiddlewareToGroup('web', AddGuideLinkToLogin::class);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([PruneGuideMedia::class]);
+            $this->commands([InstallCommand::class, DoctorCommand::class, PruneGuideMedia::class]);
+
+            // Guide permissions survive seeders that delete what they do not list
+            Event::listen(CommandStarting::class, [PermissionGuard::class, 'starting']);
+            Event::listen(CommandFinished::class, [PermissionGuard::class, 'finished']);
 
             $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
                 if (config('guide.prune_media', true)) {

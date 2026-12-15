@@ -114,6 +114,9 @@ return [
         'guard' => 'web',
         // Who may read after installing: 'all_roles' or 'none'.
         'readers_on_install' => 'all_roles',
+        // Put the guide permissions (and who holds them) back after migrate and
+        // db:seed, for permission seeders that delete what they do not list.
+        'self_heal' => true,
         // The permission group used when the app keeps permissions in modules.
         'module' => [
             'table' => 'modules',

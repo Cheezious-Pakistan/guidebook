@@ -1,0 +1,4 @@
+:root { --primary: #10B981; --text-dark: #1F2937; }
+body { color: #FFFFFF; background-color: #212529; }
+.topbar-full { position: sticky; top: 0; height: 4rem; }
+.content-full { padding: 25px; }

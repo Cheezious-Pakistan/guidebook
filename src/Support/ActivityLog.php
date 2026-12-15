@@ -56,6 +56,25 @@ class ActivityLog
         }
     }
 
+    /** Where guide actions are written, in plain words. */
+    public function describe(): string
+    {
+        $table = config('guide.activity_log.table', 'activity_logs');
+
+        if (config('guide.activity_log.driver', 'auto') !== 'auto') {
+            return 'turned off; only the GuideActivity event is sent';
+        }
+
+        $columns = $this->columns($table);
+
+        return match (true) {
+            $columns === [] => "no {$table} table with an action column; only the GuideActivity event is sent",
+            in_array('model', $columns, true) => "written to {$table} (action, model, label, message)",
+            in_array('entity_type', $columns, true) => "written to {$table} (action, entity type and id)",
+            default => "written to {$table} (the columns it has)",
+        };
+    }
+
     /** @return array<int,string> */
     private function columns(string $table): array
     {
