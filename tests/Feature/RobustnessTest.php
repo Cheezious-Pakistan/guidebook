@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use RuntimeException;
 
 /**
  * The guide never takes the app down with it: before its migrations have run
@@ -54,8 +55,17 @@ class RobustnessTest extends TestCase
     public function test_an_error_inside_the_guide_never_breaks_the_log_in_page(): void
     {
         // The public-page lookup fails (a broken table), the page must still come through
-        DB::statement('ALTER TABLE guide_pages RENAME TO guide_pages_broken');
-        DB::statement('CREATE TABLE guide_pages (id integer)');
+        if (DB::getDriverName() === 'mysql') {
+            // MySQL commits the test's transaction on any schema change, so the lookup fails another way
+            DB::beforeExecuting(function (string $query) {
+                if (str_contains($query, 'guide_pages')) {
+                    throw new RuntimeException('guide_pages is broken');
+                }
+            });
+        } else {
+            DB::statement('ALTER TABLE guide_pages RENAME TO guide_pages_broken');
+            DB::statement('CREATE TABLE guide_pages (id integer)');
+        }
 
         $this->get(route('login'))->assertOk()->assertSee('Log in')->assertDontSee('Read the guide');
         // The app's own work in the same transaction goes on (PostgreSQL aborts a transaction after a failed query)
