@@ -2,6 +2,7 @@
 
 namespace Cheezious\Guide\Support;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -62,6 +63,17 @@ final class Installed
     public static function guide(): bool
     {
         return self::has('guide_pages') && self::has('guide_chapters') && self::has('guide_media');
+    }
+
+    /**
+     * Runs the guide's own reads inside a savepoint when the app has a transaction open,
+     * so a failing guide query never aborts the app's transaction (PostgreSQL does that).
+     */
+    public static function isolated(callable $work): mixed
+    {
+        $db = DB::connection();
+
+        return $db->transactionLevel() > 0 ? $db->transaction($work) : $work();
     }
 
     /** Forget what was seen (tests that drop tables). */

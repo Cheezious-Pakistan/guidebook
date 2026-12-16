@@ -34,9 +34,11 @@ class AddGuideLinkToLogin
         $response = $next($request);
 
         try {
-            if ($this->applies($request, $response)) {
-                $response->setContent($this->inject((string) $response->getContent()));
-            }
+            Installed::isolated(function () use ($request, $response) {
+                if ($this->applies($request, $response)) {
+                    $response->setContent($this->inject((string) $response->getContent()));
+                }
+            });
         } catch (Throwable $e) {
             report($e);
         }

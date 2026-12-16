@@ -9,6 +9,10 @@ The package is now **Guidebook**, open source under the MIT license, at `cheezio
 - `php artisan guide:uninstall`: asks first, then deletes the picture files, rolls back only the guide's own migrations (whatever batch they ran in), removes the menu item `guide:install` added (leaving the layout as it was) and deletes `config/guide.php`. `--keep-pictures`, `--keep-config`, `--force`.
 - `guide_owned` records what the guide added to the app's tables. Rolling back removes only that: the "Guide" parent module it created goes too (it was left behind before), and a permission or module the app already had under a guide name stays, with whoever holds it. Such a permission is not moved into the guide's module or given to every role, and the doctor says it is shared.
 - THIRD-PARTY-NOTICES.md: every bundled package and its license, written by the build.
+
+### Fixed
+
+- On PostgreSQL, a failing guide lookup on the log in page, for the Help button or for the menu item no longer aborts a transaction the app has open; the lookups run in a savepoint, and the menu item hides instead of breaking the layout.
 - README rewritten as a full guide, with draw.io diagrams (docs/diagrams).
 
 ### Upgrading from 0.4

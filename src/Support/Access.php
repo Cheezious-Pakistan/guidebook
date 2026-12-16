@@ -104,7 +104,13 @@ class Access
         $this->published ??= new WeakMap;
 
         if ($request === null || ! isset($this->published[$request])) {
-            $found = Installed::guide() && GuidePage::query()->published()->whereHas('chapter', fn ($chapter) => $chapter->active())->exists();
+            // Rendered in the app's own menu: a guide problem hides the item, never the page
+            try {
+                $found = Installed::guide() && Installed::isolated(fn () => GuidePage::query()->published()->whereHas('chapter', fn ($chapter) => $chapter->active())->exists());
+            } catch (Throwable $e) {
+                report($e);
+                $found = false;
+            }
 
             if ($request === null) {
                 return $found;

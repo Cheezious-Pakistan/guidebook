@@ -6,6 +6,7 @@ use Cheezious\Guide\Support\Installed;
 use Cheezious\Guide\Tests\TestCase;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -57,6 +58,13 @@ class RobustnessTest extends TestCase
         DB::statement('CREATE TABLE guide_pages (id integer)');
 
         $this->get(route('login'))->assertOk()->assertSee('Log in')->assertDontSee('Read the guide');
+        // The app's own work in the same transaction goes on (PostgreSQL aborts a transaction after a failed query)
+        $this->assertGreaterThanOrEqual(0, DB::table('users')->count());
+
+        // The menu item hides instead of taking the app's layout down
+        $this->actingAs($this->userWithPermissions(['view_guide']));
+        $this->assertSame('', trim(Blade::render("@guidecan('view_guide') Guide @endguidecan")));
+        $this->assertGreaterThanOrEqual(0, DB::table('users')->count());
     }
 
     public function test_listing_the_schedule_does_not_read_the_database(): void

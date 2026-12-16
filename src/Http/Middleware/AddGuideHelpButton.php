@@ -29,7 +29,7 @@ class AddGuideHelpButton
         $response = $next($request);
 
         try {
-            if ($this->applies($request, $response)) {
+            if (Installed::isolated(fn () => $this->applies($request, $response))) {
                 $html = (string) $response->getContent();
                 $button = view('guide::partials.help-button', [
                     'text' => (string) config('guide.help_button.text', 'Help'),
