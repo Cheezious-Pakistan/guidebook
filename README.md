@@ -3,6 +3,7 @@
 An in-app user guide for Laravel apps, written for people who have never used the system before.
 
 [![CI](https://github.com/Cheezious-Pakistan/guidebook/actions/workflows/ci.yml/badge.svg)](https://github.com/Cheezious-Pakistan/guidebook/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/cheezious/guidebook.svg)](https://packagist.org/packages/cheezious/guidebook)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2F6B4F.svg)](LICENSE)
 
 Guidebook adds a guide to your app at `/guide`: chapters and pages, read inside your own layout and menu, with screenshots that explain every part of a screen. Writers build it on screen without code. Every page, part of a page and point on a picture can be meant for a permission, a role, logged-in people only, or anyone, and readers only ever receive what they may see.
@@ -68,12 +69,6 @@ Guidebook uses what your app already has:
 ```bash
 composer require cheezious/guidebook
 php artisan guide:install
-```
-
-Until the package is listed on Packagist, tell Composer where it is first (no token needed, the repository is public):
-
-```bash
-composer config repositories.guidebook vcs https://github.com/Cheezious-Pakistan/guidebook
 ```
 
 ![From install to uninstall](docs/images/lifecycle.png)

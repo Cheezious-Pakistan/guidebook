@@ -23,7 +23,7 @@ The package is now **Guidebook**, open source under the MIT license, at `cheezio
 
 ### Upgrading from 0.4
 
-1. In `composer.json` replace `"cheezious/laravel-guide": "^0.4"` with `"cheezious/guidebook": "^0.5"`, and point the repository at `https://github.com/Cheezious-Pakistan/guidebook` (or drop it once the package is on Packagist).
+1. In `composer.json` replace `"cheezious/laravel-guide": "^0.4"` with `"cheezious/guidebook": "^0.5"`, and remove the old `laravel-guide` repository entry: the package is on Packagist.
 2. Run `composer update cheezious/guidebook cheezious/laravel-guide`.
 3. Nothing to migrate: the migration files keep their names. Installs from before 0.5 do not have `guide_owned`, so on uninstall they count the guide's names as the guide's, and remove a parent module only when it carries the description the guide writes.
 
