@@ -296,6 +296,7 @@ npm run build        # rebuilds dist/
 
 - The browser files in `dist/` are committed, because apps never build them. After changing anything in `resources/assets/`, run `npm run build` and commit `dist/` too; CI fails when `dist/` is out of date.
 - To run the tests on PostgreSQL or MySQL, set `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. CI runs PHP 8.2 to 8.4, Laravel 12 and 13 and spatie 6 to 8 on all three databases.
+- To release, push a `vX.Y.Z` tag. Packagist's own GitHub webhook picks up every push and tag, so nothing calls Packagist directly. Don't add a Packagist API call (`update-package`) to CI: Packagist then marks the package "Legacy Auto-Update, Needs Attention". CI fails if one is added.
 - The diagrams are draw.io files in `docs/diagrams/`. Open one in [draw.io](https://www.drawio.com/), change it, and export it to `docs/images/` as PNG at 200% with "Include a copy of my diagram", so the picture can be opened and edited again.
 
 ## Security

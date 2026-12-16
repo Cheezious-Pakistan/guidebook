@@ -86,3 +86,6 @@ jobs:
             git status -- dist THIRD-PARTY-NOTICES.md
             exit 1
           fi
+      # Packagist's GitHub webhook updates the package; any token-based API call flips it to "Legacy Auto-Update".
+      - name: Fail when anything calls the Packagist API
+        run: "! git grep -nE 'packagist\\.org/api'"
