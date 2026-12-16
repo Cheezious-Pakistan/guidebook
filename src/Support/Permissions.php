@@ -25,6 +25,8 @@ class Permissions
 
     public const EDIT = ['create_guide', 'update_guide', 'delete_guide', 'change_guide_status'];
 
+    private const PARENT_DESCRIPTION = 'The user guide.';
+
     public function available(): bool
     {
         return class_exists(Permission::class)
@@ -47,11 +49,17 @@ class Permissions
         $existing = $permission::query()->whereIn('name', self::ALL)->where('guard_name', $guard)->get()->keyBy('name');
 
         foreach (self::ALL as $name) {
-            // Created with any required columns the app added to permissions filled in
-            $model = $existing[$name] ?? $permission::create(Columns::complete($this->table('permissions'), array_filter(['name' => $name, 'guard_name' => $guard, 'module_id' => $moduleId], fn ($value) => $value !== null)));
+            if (! isset($existing[$name])) {
+                // Created with any required columns the app added to permissions filled in
+                $permission::create(Columns::complete($this->table('permissions'), array_filter(['name' => $name, 'guard_name' => $guard, 'module_id' => $moduleId], fn ($value) => $value !== null)));
+                Owned::add('permission', $name);
 
-            if ($moduleId !== null && (int) $model->module_id !== $moduleId) {
-                DB::table($this->table('permissions'))->where('id', $model->id)->update(['module_id' => $moduleId]);
+                continue;
+            }
+
+            // A permission the app already had under this name stays where the app keeps it
+            if ($moduleId !== null && (int) $existing[$name]->module_id !== $moduleId && $this->ours('permission', $name)) {
+                DB::table($this->table('permissions'))->where('id', $existing[$name]->id)->update(['module_id' => $moduleId]);
             }
         }
 
@@ -114,7 +122,9 @@ class Permissions
         $policy = config('guide.access.readers_on_install', 'all_roles');
         $covered = $policy === 'all_roles' || (is_array($policy) && in_array($role->getAttribute('name'), $policy, true));
 
+        // The app's own permission of that name is the app's to give
         if (! $covered
+            || ! $this->ours('permission', self::READ)
             || $role->getAttribute('guard_name') !== config('guide.access.guard', 'web')
             || ! DB::table($this->table('permissions'))->where('name', self::READ)->where('guard_name', $role->getAttribute('guard_name'))->exists()) {
             return false;
@@ -183,19 +193,73 @@ class Permissions
         $this->forgetCache();
     }
 
+    /**
+     * Takes out what the guide added: its permissions (and who held them) and its
+     * modules once nothing else is in them. What the app already had under the same
+     * names stays.
+     */
     public function remove(): void
     {
         if (! $this->available()) {
             return;
         }
 
-        $this->permissionModel()::query()->whereIn('name', self::ALL)->get()->each->delete();
+        $names = array_values(array_filter(self::ALL, fn (string $name) => $this->ours('permission', $name)));
+        $this->permissionModel()::query()->whereIn('name', $names)->where('guard_name', config('guide.access.guard', 'web'))->get()->each->delete();
 
         if ($this->hasModules()) {
-            DB::table($this->modulesTable())->where('slug', $this->moduleSlug())->delete();
+            $table = $this->modulesTable();
+            $tree = Installed::column($table, 'parent_id');
+
+            // The guide's module first, then its parent, which is empty only after that
+            foreach (array_filter([$this->moduleSlug(), $this->parentSlug()]) as $slug) {
+                $module = DB::table($table)->where('slug', $slug)->first();
+
+                if ($module === null || ! $this->ours('module', $slug, $module)) {
+                    continue;
+                }
+
+                $used = DB::table($this->table('permissions'))->where('module_id', $module->id)->exists()
+                    || ($tree && DB::table($table)->where('parent_id', $module->id)->exists());
+
+                if (! $used) {
+                    DB::table($table)->where('id', $module->id)->delete();
+                }
+            }
         }
 
         $this->forgetCache();
+    }
+
+    /**
+     * Did the guide add this? Installs that do not track (before 0.4.1) count the
+     * guide's module and permissions as the guide's, and a parent module only when
+     * it carries the description the guide writes.
+     */
+    private function ours(string $kind, string $key, ?object $module = null): bool
+    {
+        $owned = Owned::has($kind, $key);
+
+        if ($owned !== null) {
+            return $owned;
+        }
+
+        return $kind === 'permission' || $key === $this->moduleSlug()
+            || ($module !== null && ($module->description ?? null) === self::PARENT_DESCRIPTION);
+    }
+
+    /** Guide permission names the app already had before the guide came (installs that track only). @return array<int,string> */
+    public function shared(): array
+    {
+        return Owned::tracking() ? array_values(array_filter(self::ALL, fn (string $name) => ! $this->ours('permission', $name))) : [];
+    }
+
+    /** The parent module's slug the guide uses or creates ('guide' for auto), if any. */
+    private function parentSlug(): ?string
+    {
+        $setting = config('guide.access.module.parent', 'auto');
+
+        return $setting === 'auto' ? 'guide' : (is_string($setting) && $setting !== '' ? $setting : null);
     }
 
     /**
@@ -262,7 +326,7 @@ class Permissions
         $existing = DB::table($table)->where('slug', $this->moduleSlug())->first();
 
         if ($existing !== null) {
-            if ($parent !== null && property_exists($existing, 'parent_id') && (int) $existing->parent_id !== $parent) {
+            if ($parent !== null && property_exists($existing, 'parent_id') && (int) $existing->parent_id !== $parent && $this->ours('module', $this->moduleSlug())) {
                 DB::table($table)->where('id', $existing->id)->update(['parent_id' => $parent]);
             }
 
@@ -303,7 +367,7 @@ class Permissions
 
         $id = DB::table($table)->where('slug', (string) $setting)->value('id');
 
-        return $id !== null ? (int) $id : $this->createModule(Str::headline((string) $setting), (string) $setting, null, 'The user guide.');
+        return $id !== null ? (int) $id : $this->createModule(Str::headline((string) $setting), (string) $setting, null, self::PARENT_DESCRIPTION);
     }
 
     /** Inserts a module, filling the columns this app's modules table has. */
@@ -337,7 +401,10 @@ class Permissions
             $row['sort_order'] = (int) DB::table($table)->when($has('parent_id'), fn ($q) => $parent === null ? $q->whereNull('parent_id') : $q->where('parent_id', $parent))->max('sort_order') + 1;
         }
 
-        return (int) DB::table($table)->insertGetId(Columns::complete($table, $row));
+        $id = (int) DB::table($table)->insertGetId(Columns::complete($table, $row));
+        Owned::add('module', $slug);
+
+        return $id;
     }
 
     /**

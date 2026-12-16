@@ -33,6 +33,80 @@ final class MenuItem
     }
 
     /**
+     * Guide links in the app's views, for guide:uninstall: the item guide:install
+     * adds (inside @guidecan('view_guide'), and @if (Route::has('guide.index')) in
+     * 0.4 and later) can be taken out; any other link is left for a person.
+     *
+     * @return array<int,array{file:string,line:int,manual:bool,from:int,to:int}>
+     */
+    public function removals(): array
+    {
+        $items = [];
+
+        foreach ($this->scan->views() as $file) {
+            $lines = explode("\n", str_replace("\r\n", "\n", (string) file_get_contents($file)));
+
+            foreach ($lines as $i => $line) {
+                if (! preg_match('/route\(\s*[\'"]guide\.index[\'"]\s*\)/', $line)) {
+                    continue;
+                }
+
+                $items[] = ['file' => $this->scan->relative($file), 'line' => $i + 1] + $this->itemAround($lines, $i);
+            }
+        }
+
+        return $items;
+    }
+
+    /** Takes out an item removals() found, with the blank line guide:install put before it. */
+    public function remove(array $item): void
+    {
+        $path = $this->scan->base.'/'.$item['file'];
+        $text = (string) file_get_contents($path);
+        $eol = str_contains($text, "\r\n") ? "\r\n" : "\n";
+        $lines = explode($eol, $text);
+        [$from, $to] = [$item['from'], $item['to']];
+
+        // apply() puts a blank line before the item, or keeps the one there and adds one after
+        if ($from > 0 && trim($lines[$from - 1]) === '') {
+            $from--;
+        }
+
+        array_splice($lines, $from, $to - $from + 1);
+        file_put_contents($path, implode($eol, $lines));
+    }
+
+    /** @return array{manual:bool,from:int,to:int} the lines of the installed item around the link on line $at */
+    private function itemAround(array $lines, int $at): array
+    {
+        $manual = ['manual' => true, 'from' => $at, 'to' => $at];
+        $trimmed = array_map('trim', $lines);
+        $start = $at;
+
+        while ($start > 0 && ! str_starts_with($trimmed[$start], '<a')) {
+            $start--;
+        }
+
+        $end = $at;
+
+        while ($end < count($lines) - 1 && ! str_contains($trimmed[$end], '</a>')) {
+            $end++;
+        }
+
+        if ($start < 1 || $trimmed[$start - 1] !== "@guidecan('view_guide')" || ($trimmed[$end + 1] ?? null) !== '@endguidecan') {
+            return $manual;
+        }
+
+        [$from, $to] = [$start - 1, $end + 1];
+
+        if ($from > 0 && $trimmed[$from - 1] === "@if (Route::has('guide.index'))" && ($trimmed[$to + 1] ?? null) === '@endif') {
+            [$from, $to] = [$from - 1, $to + 1];
+        }
+
+        return ['manual' => false, 'from' => $from, 'to' => $to];
+    }
+
+    /**
      * Where the Guide item goes and what it looks like.
      *
      * @return array{file:string,line:int,snippet:string,template:string,gap:bool}|null line: 1-based, the item goes before it

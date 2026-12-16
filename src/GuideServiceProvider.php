@@ -5,6 +5,7 @@ namespace Cheezious\Guide;
 use Cheezious\Guide\Console\DoctorCommand;
 use Cheezious\Guide\Console\InstallCommand;
 use Cheezious\Guide\Console\PruneGuideMedia;
+use Cheezious\Guide\Console\UninstallCommand;
 use Cheezious\Guide\Http\Middleware\AddGuideHelpButton;
 use Cheezious\Guide\Http\Middleware\AddGuideLinkToLogin;
 use Cheezious\Guide\Http\Middleware\ApplyGuideSettings;
@@ -112,7 +113,7 @@ class GuideServiceProvider extends ServiceProvider
         }
 
         if ($this->app->runningInConsole()) {
-            $this->commands([InstallCommand::class, DoctorCommand::class, PruneGuideMedia::class]);
+            $this->commands([InstallCommand::class, DoctorCommand::class, PruneGuideMedia::class, UninstallCommand::class]);
 
             // Guide permissions survive seeders that delete what they do not list
             Event::listen(CommandStarting::class, [PermissionGuard::class, 'starting']);

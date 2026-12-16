@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.5.0
+
+The package is now **Guidebook**, open source under the MIT license, at `cheezious/guidebook` (github.com/Cheezious-Pakistan/guidebook). Inside nothing is renamed: the config is still `config/guide.php`, the address `/guide`, the commands `guide:*`, the tables `guide_*` and the namespace `Cheezious\Guide`.
+
+### Added
+
+- `php artisan guide:uninstall`: asks first, then deletes the picture files, rolls back only the guide's own migrations (whatever batch they ran in), removes the menu item `guide:install` added (leaving the layout as it was) and deletes `config/guide.php`. `--keep-pictures`, `--keep-config`, `--force`.
+- `guide_owned` records what the guide added to the app's tables. Rolling back removes only that: the "Guide" parent module it created goes too (it was left behind before), and a permission or module the app already had under a guide name stays, with whoever holds it. Such a permission is not moved into the guide's module or given to every role, and the doctor says it is shared.
+- THIRD-PARTY-NOTICES.md: every bundled package and its license, written by the build.
+- README rewritten as a full guide, with draw.io diagrams (docs/diagrams).
+
+### Upgrading from 0.4
+
+1. In `composer.json` replace `"cheezious/laravel-guide": "^0.4"` with `"cheezious/guidebook": "^0.5"`, and point the repository at `https://github.com/Cheezious-Pakistan/guidebook` (or drop it once the package is on Packagist).
+2. Run `composer update cheezious/guidebook cheezious/laravel-guide`.
+3. Nothing to migrate: the migration files keep their names. Installs from before 0.5 do not have `guide_owned`, so on uninstall they count the guide's names as the guide's, and remove a parent module only when it carries the description the guide writes.
+
+## 0.4.0
 
 Hardening for any Laravel app, from a study of eight Cheezious apps and an audit of the package.
 

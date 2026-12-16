@@ -82,7 +82,7 @@ jobs:
       - run: npm run build
       - name: Fail when dist/ differs from the build
         run: |
-          if [ -n "$(git status --porcelain -- dist)" ]; then
-            git status -- dist
+          if [ -n "$(git status --porcelain -- dist THIRD-PARTY-NOTICES.md)" ]; then
+            git status -- dist THIRD-PARTY-NOTICES.md
             exit 1
           fi

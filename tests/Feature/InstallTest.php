@@ -6,11 +6,15 @@ use Cheezious\Guide\Install\AppScan;
 use Cheezious\Guide\Install\ConfigWriter;
 use Cheezious\Guide\Install\Css;
 use Cheezious\Guide\Install\MenuItem;
+use Cheezious\Guide\Services\GuideMediaService;
 use Cheezious\Guide\Tests\TestCase;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 
@@ -204,6 +208,67 @@ class InstallTest extends TestCase
 
         foreach ($texts as $text) {
             $this->assertStringContainsString($text, $output);
+        }
+    }
+
+    public function test_uninstalling_removes_what_the_guide_added_and_leaves_the_app(): void
+    {
+        Storage::fake('local');
+        $this->appAt($base = $this->copy('sidebar'));
+        $layout = $base.'/resources/views/layouts/admin.blade.php';
+        $before = (string) file_get_contents($layout);
+        $menu = new MenuItem(new AppScan($base));
+        $menu->apply($menu->plan());
+        file_put_contents($base.'/resources/views/users/index.blade.php', '<a href="{{ route(\'guide.index\') }}">Help</a>');
+        file_put_contents($base.'/config/guide.php', '<?php return [];');
+        $this->app->setBasePath($base);
+        $picture = app(GuideMediaService::class)->store(UploadedFile::fake()->image('screen.png', 20, 10), $this->superAdmin());
+
+        try {
+            // Asked first, and nothing happens without a yes
+            $this->assertSame(1, Artisan::call('guide:uninstall', ['--no-interaction' => true]));
+            $this->assertTrue(Schema::hasTable('guide_pages'));
+
+            $this->assertSame(0, Artisan::call('guide:uninstall', ['--force' => true]));
+            $this->assertOutputHas(['3 guide migrations rolled back.', 'Removed the Guide menu item from resources/views/layouts/admin.blade.php.', 'resources/views/users/index.blade.php near line 1']);
+
+            foreach (['guide_chapters', 'guide_pages', 'guide_page_revisions', 'guide_media', 'guide_settings', 'guide_owned'] as $table) {
+                $this->assertFalse(Schema::hasTable($table), $table);
+            }
+            $this->assertSame(0, DB::table('permissions')->where('name', 'like', '%guide%')->count());
+            $this->assertTrue(DB::table('permissions')->where('name', 'view_user')->exists(), 'the app\'s permissions stay');
+            $this->assertFalse(DB::table('modules')->where('slug', 'guide_management')->exists());
+            $this->assertSame($before, file_get_contents($layout), 'the layout is as it was');
+            $this->assertStringContainsString("route('guide.index')", (string) file_get_contents($base.'/resources/views/users/index.blade.php'), 'a link of the app\'s own is left');
+            $this->assertFileDoesNotExist($base.'/config/guide.php');
+            Storage::disk('local')->assertMissing($picture->path);
+        } finally {
+            // Server databases cannot roll schema changes back with the test
+            if (! Schema::hasTable('guide_pages')) {
+                $this->artisan('migrate', ['--force' => true]);
+            }
+        }
+    }
+
+    public function test_the_menu_item_comes_out_as_it_went_in(): void
+    {
+        $base = $this->copy('subnav');
+        $layout = $base.'/resources/views/layouts/admin.blade.php';
+        $shapes = [
+            (string) file_get_contents($layout),
+            // Items apart, the last one right before the menu closes: a blank line goes in before the item
+            "<nav class=\"sidebar\">\n    <a href=\"{{ route('dashboard') }}\" class=\"nav-link\">Dashboard</a>\n\n    @can('view_user')\n        <a href=\"{{ route('users.index') }}\" class=\"nav-link\">Users</a>\n    @endcan\n</nav>\n@yield('content')\n",
+        ];
+
+        foreach ($shapes as $shape) {
+            file_put_contents($layout, $shape);
+            $menu = new MenuItem(new AppScan($base));
+            $menu->apply($menu->plan());
+            $this->assertNotSame($shape, file_get_contents($layout));
+
+            $menu->remove($menu->removals()[0]);
+
+            $this->assertSame($shape, file_get_contents($layout));
         }
     }
 

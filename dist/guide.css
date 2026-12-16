@@ -1,4 +1,4 @@
-/* Laravel guide package: scoped base and shared controls. Colours come from theme.css (--guide-*). */
+/* Guidebook: scoped base and shared controls. Colours come from theme.css (--guide-*). */
 
 .guide,
 .ge,
@@ -438,7 +438,7 @@
     }
 }
 
-/* Laravel guide package: the reader. Colours come from theme.css (--guide-*). */
+/* Guidebook: the reader. Colours come from theme.css (--guide-*). */
 
 /* Shared by the reader and the page editor, which shows blocks the way readers see them */
 .guide,

@@ -1,13 +1,19 @@
 {
-    "name": "cheezious/laravel-guide",
-    "description": "In-app, permission-aware user guide for Laravel apps: chapters, pages, explained screenshots, public pages, and a no-code editor.",
+    "name": "cheezious/guidebook",
+    "description": "Guidebook: an in-app, permission-aware user guide for Laravel apps, with explained screenshots, public pages and a no-code editor.",
+    "keywords": ["laravel", "user-guide", "documentation", "help-center", "knowledge-base", "onboarding", "spatie-permission"],
+    "homepage": "https://github.com/Cheezious-Pakistan/guidebook",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "authors": [
         {
             "name": "Cheezious IT"
         }
     ],
+    "support": {
+        "issues": "https://github.com/Cheezious-Pakistan/guidebook/issues",
+        "source": "https://github.com/Cheezious-Pakistan/guidebook"
+    },
     "require": {
         "php": "^8.2",
         "illuminate/support": "^12.0|^13.0",

@@ -8,7 +8,7 @@ const out = 'dist';
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 
-await build({
+const result = await build({
     entryPoints: { reader: `${src}/reader.js`, editor: `${src}/editor.js`, manager: `${src}/manager.js`, settings: `${src}/settings.js` },
     bundle: true,
     minify: true,
@@ -17,6 +17,7 @@ await build({
     outdir: out,
     // Notices stay inside the bundles: some Dockerfiles delete every *.txt
     legalComments: 'eof',
+    metafile: true,
     logLevel: 'warning',
 });
 
@@ -78,6 +79,24 @@ const symbols = [...used].sort().flatMap((name) => {
     return [`<symbol id="${name}" viewBox="0 0 16 16">${body.trim()}</symbol>`];
 });
 writeFileSync(`${out}/icons.svg`, `<svg xmlns="http://www.w3.org/2000/svg"><!-- Bootstrap Icons (https://icons.getbootstrap.com), MIT License, Copyright (c) 2019-2024 The Bootstrap Authors -->${symbols.join('')}</svg>`);
+
+/*
+ * THIRD-PARTY-NOTICES.md: the license of every package that ended up in the bundles (from
+ * esbuild's metafile) and of the icons, so the notices travel with the built files.
+ */
+const bundled = new Set(['bootstrap-icons']);
+for (const input of Object.keys(result.metafile.inputs)) {
+    const match = input.match(/node_modules\/((?:@[^/]+\/)?[^/]+)\//);
+    if (match) bundled.add(match[1]);
+}
+const notices = [...bundled].sort().map((name) => {
+    const dir = `node_modules/${name}`;
+    const meta = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8'));
+    const file = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
+    const text = file ? readFileSync(`${dir}/${file}`, 'utf8').trim() : `License: ${meta.license}`;
+    return `## ${name} ${meta.version} (${meta.license})\n\n\`\`\`\n${text}\n\`\`\`\n`;
+});
+writeFileSync('THIRD-PARTY-NOTICES.md', `# Third-party notices\n\nThe built files in dist/ include the following open-source packages.\n\n${notices.join('\n')}`);
 
 const manifest = {};
 for (const file of readdirSync(out)) {

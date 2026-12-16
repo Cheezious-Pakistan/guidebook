@@ -101,7 +101,10 @@ class Health
             return [self::WARN, 'Permissions', 'spatie teams are on, but the guide is one for the whole app: a role that may read or write in one team does so for every team, and after migrate the guide gives permissions back in one team only.', 'Give guide permissions only to roles meant for every team'];
         }
 
-        return [self::OK, 'Permissions', 'All '.count(Permissions::ALL)." guide permissions are there{$where}.", null];
+        $shared = $this->permissions->shared();
+
+        return [self::OK, 'Permissions', 'All '.count(Permissions::ALL)." guide permissions are there{$where}."
+            .($shared ? ' '.implode(', ', $shared).' was already the app\'s own permission: the guide uses it as it is and leaves it when uninstalled, so who holds it decides who can use that part of the guide.' : ''), null];
     }
 
     private function readers(): array
@@ -168,7 +171,7 @@ class Health
 
         return Assets::files() && ! $missing
             ? [self::OK, 'Styles and scripts', count(Assets::files()).' files ready, served from /'.trim((string) config('guide.path', 'guide'), '/').'/assets.', null]
-            : [self::FAIL, 'Styles and scripts', Assets::files() ? 'Missing from the package: '.implode(', ', $missing).'.' : 'The built files are missing from the package.', 'composer reinstall cheezious/laravel-guide (and keep vendor/cheezious/laravel-guide/dist in the image)'];
+            : [self::FAIL, 'Styles and scripts', Assets::files() ? 'Missing from the package: '.implode(', ', $missing).'.' : 'The built files are missing from the package.', 'composer reinstall cheezious/guidebook (and keep vendor/cheezious/guidebook/dist in the image)'];
     }
 
     private function storage(bool $probe): array

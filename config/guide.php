@@ -2,7 +2,7 @@
 
 /*
 |--------------------------------------------------------------------------
-| Laravel guide
+| Guidebook
 |--------------------------------------------------------------------------
 |
 | Defaults for the in-app user guide. `php artisan guide:install` writes a

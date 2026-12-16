@@ -4,6 +4,8 @@ namespace Cheezious\Guide\Tests\Feature;
 
 use Cheezious\Guide\Models\GuideSetting;
 use Cheezious\Guide\Support\ActivityLog;
+use Cheezious\Guide\Support\Health;
+use Cheezious\Guide\Support\Owned;
 use Cheezious\Guide\Support\Permissions;
 use Cheezious\Guide\Support\UserColumn;
 use Cheezious\Guide\Tests\Fixtures\ForgetfulPermissionsSeeder;
@@ -15,6 +17,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\Console\Input\ArrayInput;
@@ -56,6 +59,67 @@ class AppSchemasTest extends TestCase
         $groups = array_column(app(Permissions::class)->catalog(), 'module');
         $this->assertContains('Guide › Guide Management (guide_management)', $groups);
         $this->assertSame($groups, array_values(array_unique($groups)));
+    }
+
+    public function test_removing_takes_out_only_what_the_guide_added(): void
+    {
+        $this->useTreeModules();
+        $people = $this->module('People', 'people', null, 1);
+        $employees = $this->module('Employees', 'employees', $people, 1);
+        DB::table('permissions')->where('name', 'view_user')->update(['module_id' => $employees]);
+        app(Permissions::class)->sync();
+        $this->assertTrue(DB::table('tree_modules')->where('slug', 'guide')->exists());
+
+        app(Permissions::class)->remove();
+
+        $this->assertSame(['people', 'employees'], DB::table('tree_modules')->orderBy('id')->pluck('slug')->all(), 'the guide and its parent are gone');
+        $this->assertSame(0, DB::table('permissions')->whereIn('name', Permissions::ALL)->count());
+        $this->assertSame($employees, (int) DB::table('permissions')->where('name', 'view_user')->value('module_id'));
+    }
+
+    public function test_an_app_permission_with_a_guide_name_stays_the_apps(): void
+    {
+        // The app had its own view_guide (in its own module) before the guide came
+        Permission::where('name', 'view_guide')->delete();
+        DB::table('guide_owned')->where('key', 'view_guide')->delete();
+        $reports = (int) DB::table('modules')->insertGetId(['name' => 'Reports', 'slug' => 'reports']);
+        $own = Permission::create(['name' => 'view_guide', 'guard_name' => 'web']);
+        DB::table('permissions')->where('id', $own->id)->update(['module_id' => $reports]);
+        $auditor = Role::create(['name' => 'Auditor', 'guard_name' => 'web']);
+        $auditor->givePermissionTo('view_guide');
+        $clerk = Role::create(['name' => 'Clerk', 'guard_name' => 'web']);
+
+        app(Permissions::class)->sync();
+        app(Permissions::class)->grantReadingToAllRoles();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->assertSame($reports, (int) DB::table('permissions')->where('id', $own->id)->value('module_id'), 'not moved into the guide\'s module');
+        $this->assertFalse($clerk->fresh()->hasPermissionTo('view_guide'), 'not handed to every role');
+        $this->assertStringContainsString('view_guide was already', collect(app(Health::class)->checks(false))->firstWhere('key', 'permissions')['detail']);
+
+        app(Permissions::class)->remove();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->assertTrue($auditor->fresh()->hasPermissionTo('view_guide'), 'the app\'s own permission and who holds it stay');
+        $this->assertSame(0, DB::table('permissions')->whereIn('name', Permissions::EDIT)->count());
+        $this->assertTrue(DB::table('modules')->where('slug', 'reports')->exists());
+        $this->assertFalse(DB::table('modules')->where('slug', 'guide_management')->exists());
+    }
+
+    public function test_installs_from_before_tracking_still_remove_cleanly(): void
+    {
+        Owned::drop();
+        $this->useTreeModules();
+        $people = $this->module('People', 'people', null, 1);
+        DB::table('permissions')->where('name', 'view_user')->update(['module_id' => $this->module('Staff', 'staff', $people, 1)]);
+        // An app parent called "guide" of its own is not the guide's
+        $this->module('Guide', 'guide', null, 2);
+        app(Permissions::class)->sync();
+
+        app(Permissions::class)->remove();
+
+        $this->assertSame(['people', 'staff', 'guide'], DB::table('tree_modules')->orderBy('id')->pluck('slug')->all());
+        $this->assertSame(0, DB::table('permissions')->whereIn('name', Permissions::ALL)->count());
     }
 
     public function test_flat_apps_stay_flat_and_the_parent_can_be_chosen(): void

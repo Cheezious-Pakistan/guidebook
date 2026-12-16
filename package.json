@@ -1,6 +1,7 @@
 {
-  "name": "cheezious-laravel-guide-assets",
+  "name": "guidebook-assets",
   "private": true,
+  "license": "MIT",
   "description": "Builds the guide's browser files into dist/. The built files are committed, so apps never run npm for the guide.",
   "scripts": {
     "build": "node build.mjs"
