@@ -2,12 +2,19 @@
 
 namespace Cheezious\Guide\Tests\Feature;
 
+use Cheezious\Guide\Http\Middleware\FollowAppGates;
 use Cheezious\Guide\Models\GuideChapter;
 use Cheezious\Guide\Models\GuideMedia;
 use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Services\GuideContentRenderer;
+use Cheezious\Guide\Support\Health;
+use Cheezious\Guide\Tests\Fixtures\EnsurePasswordChanged;
+use Cheezious\Guide\Tests\Fixtures\User;
 use Cheezious\Guide\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Spatie\Permission\Models\Role;
@@ -187,6 +194,62 @@ class GuideAudienceTest extends TestCase
             $this->assertTrue(GuideMedia::whereKey($kept->id)->exists());
             Storage::assertExists($kept->path);
         }
+    }
+
+    public function test_logged_in_people_pass_the_apps_own_checks_first(): void
+    {
+        $chapter = $this->chapter('Start');
+        $public = $this->page($chapter, 'Log in help', ['is_public' => true]);
+        $mustChange = User::create(['name' => 'Must change '.uniqid(), 'email' => uniqid().'@example.test', 'password' => 'x']);
+        $mustChange->givePermissionTo(['view_guide', 'create_guide']);
+
+        // Visitors on public pages are not asked
+        $this->get(route('guide.show', [$chapter->slug, $public->slug]))->assertOk();
+
+        $this->actingAs($mustChange)->get(route('guide.index'))->assertRedirect('/profile');
+        $this->actingAs($mustChange)->get(route('guide.manage'))->assertRedirect('/profile');
+        // Permissions and rate limits on the home route are not copied (this reader lacks view_user)
+        $this->actingAs($this->userWithPermissions(['view_guide']))->get(route('guide.index'))->assertOk();
+        $checks = collect(app(Health::class)->checks(false));
+        $this->assertStringContainsString('EnsurePasswordChanged', $checks->firstWhere('key', 'gates')['detail']);
+        $this->assertSame('warn', $checks->firstWhere('key', 'address')['status']);
+        $this->assertStringContainsString('/guide/old-help', $checks->firstWhere('key', 'address')['detail']);
+
+        config(['guide.app_gates' => []]);
+        FollowAppGates::forget();
+        $this->actingAs($mustChange)->get(route('guide.index'))->assertOk();
+
+        Route::aliasMiddleware('password.changed', EnsurePasswordChanged::class);
+        config(['guide.app_gates' => ['password.changed']]);
+        FollowAppGates::forget();
+        $this->actingAs($mustChange)->get(route('guide.index'))->assertRedirect('/profile');
+    }
+
+    public function test_readers_see_the_menu_item_once_a_page_is_published(): void
+    {
+        $menu = fn () => trim(Blade::render("@guidecan('view_guide') Guide @endguidecan"));
+        $chapter = $this->chapter('Start');
+        $this->page($chapter, 'Draft', ['status' => GuidePage::STATUS_DRAFT, 'published_at' => null]);
+
+        $this->actingAs($this->userWithPermissions(['view_guide']));
+        $this->assertSame('', $menu(), 'nothing to read yet');
+        $this->actingAs($this->userWithPermissions(['view_guide', 'create_guide']));
+        $this->assertSame('Guide', $menu(), 'writers see it to start writing');
+
+        $this->page($chapter, 'Welcome');
+        $this->app->instance('request', Request::create('/dashboard'));
+        $this->actingAs($this->userWithPermissions(['view_guide']));
+        $this->assertSame('Guide', $menu());
+    }
+
+    protected function defineRoutes($router): void
+    {
+        parent::defineRoutes($router);
+
+        Route::middleware(['web', 'auth', EnsurePasswordChanged::class, 'throttle:60,1', 'can:view_user'])
+            ->get('/dashboard', fn () => 'Dashboard')->name('dashboard');
+        // An app page that clashes with the guide's address
+        Route::get('/guide/old-help', fn () => 'Old help')->name('help.old');
     }
 
     private function chapter(string $title): GuideChapter

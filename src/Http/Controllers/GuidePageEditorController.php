@@ -45,6 +45,8 @@ class GuidePageEditorController extends Controller
                 'permissions' => $this->editor->permissionCatalog(),
                 'roles' => $this->editor->roleCatalog(),
                 'revisionsKept' => (int) config('guide.revisions_kept', 20),
+                'maxKb' => GuideMediaService::maxKb(),
+                'csrf' => csrf_token(),
                 'can' => [
                     'publish' => app(Access::class)->allows(request()->user(), 'change_guide_status'),
                 ],
@@ -96,11 +98,11 @@ class GuidePageEditorController extends Controller
     {
         $this->authorizePermission('update_guide');
 
-        return response()->json($page->revisions()->with('publisher:id,name')->limit(50)->get()->map(fn (GuidePageRevision $revision) => [
+        return response()->json($page->revisions()->with('publisher')->limit(50)->get()->map(fn (GuidePageRevision $revision) => [
             'id' => $revision->id,
             'title' => $revision->title,
             'published_at' => $revision->created_at->toIso8601String(),
-            'published_by' => $revision->publisher?->name ?? 'Someone',
+            'published_by' => Access::nameOf($revision->publisher),
             'restore_url' => route('guide.pages.restore', [$page, $revision]),
         ]));
     }

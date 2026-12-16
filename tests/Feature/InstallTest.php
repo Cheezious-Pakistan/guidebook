@@ -55,7 +55,7 @@ class InstallTest extends TestCase
         ], $theme);
         $this->assertSame('.btn-primary --bs-btn-bg in public/admin/css/app.css', $scan->theme()['found']['accent']);
         $this->assertSame(['offset_top' => [64, '.topbar height'], 'gutter' => [28, '.content-area padding']], $scan->offsets());
-        $this->assertSame(['database/seeders/ModulesAndPermissionsSeeder.php:7'], $scan->seederRisks());
+        $this->assertSame(['database/seeders/ModulesAndPermissionsSeeder.php:7', 'database/seeders/ModulesAndPermissionsSeeder.php:20'], $scan->seederRisks());
         $this->assertSame(['default' => 'FILESYSTEM_DISK', 'disk' => [
             'key' => 'AWS_ACCESS_KEY_ID', 'secret' => 'AWS_SECRET_ACCESS_KEY', 'region' => 'AWS_DEFAULT_REGION', 'bucket' => 'AWS_BUCKET', 'endpoint' => 'AWS_ENDPOINT',
         ]], $scan->storageEnv('s3'));
@@ -88,11 +88,13 @@ class InstallTest extends TestCase
 
         $this->assertSame(['resources/views/layouts/admin.blade.php', 40, 'Activity Logs'], [$plan['file'], $plan['line'], $plan['template']]);
         $this->assertSame(implode("\n", [
-            "        @guidecan('view_guide')",
-            "            <a href=\"{{ route('guide.index') }}\" class=\"nav-link {{ request()->routeIs('guide.*') ? 'active' : '' }}\">",
-            '                <i class="bi bi-book"></i> <span>Guide</span>',
-            '            </a>',
-            '        @endguidecan',
+            "        @if (Route::has('guide.index'))",
+            "            @guidecan('view_guide')",
+            "                <a href=\"{{ route('guide.index') }}\" class=\"nav-link {{ request()->routeIs('guide.*') ? 'active' : '' }}\" title=\"Guide\" data-bs-title=\"Guide\">",
+            '                    <i class="bi bi-book"></i> <span>Guide</span>',
+            '                </a>',
+            '            @endguidecan',
+            '        @endif',
         ]), $plan['snippet']);
         $this->assertSame(['dashboard' => 'Dashboard', 'users.index' => 'Users', 'activity-logs.index' => 'Activity Logs', 'profile.edit' => 'Your profile'], $menu->links());
         $this->assertNull($menu->present());
@@ -100,8 +102,8 @@ class InstallTest extends TestCase
         $menu->apply($plan);
         $lines = file($base.'/resources/views/layouts/admin.blade.php', FILE_IGNORE_NEW_LINES);
 
-        $this->assertSame(['        @endcan', '', "        @guidecan('view_guide')"], array_slice($lines, 37, 3));
-        $this->assertSame(['        @endguidecan', '', '    </div>'], array_slice($lines, 43, 3));
+        $this->assertSame(['        @endcan', '', "        @if (Route::has('guide.index'))"], array_slice($lines, 37, 3));
+        $this->assertSame(['        @endif', '', '    </div>'], array_slice($lines, 45, 3));
         $this->assertSame('resources/views/layouts/admin.blade.php', $menu->present());
     }
 
@@ -110,11 +112,13 @@ class InstallTest extends TestCase
         $plan = (new MenuItem(new AppScan($this->fixture('subnav'))))->plan();
 
         $this->assertSame(implode("\n", [
-            "\t\t@guidecan('view_guide')",
-            "\t\t\t<a href=\"{{ route('guide.index') }}\" class=\"subnav-link {{ request()->routeIs('guide.*') ? 'active' : '' }}\">",
-            "\t\t\t\t<i class=\"fa-solid fa-book\"></i> {{ __('Guide') }}",
-            "\t\t\t</a>",
-            "\t\t@endguidecan",
+            "\t\t@if (Route::has('guide.index'))",
+            "\t\t\t@guidecan('view_guide')",
+            "\t\t\t\t<a href=\"{{ route('guide.index') }}\" class=\"subnav-link {{ request()->routeIs('guide.*') ? 'active' : '' }}\">",
+            "\t\t\t\t\t<i class=\"fa-solid fa-book\"></i> {{ __('Guide') }}",
+            "\t\t\t\t</a>",
+            "\t\t\t@endguidecan",
+            "\t\t@endif",
         ]), $plan['snippet']);
         $this->assertSame(14, $plan['line']);
     }
@@ -175,7 +179,7 @@ class InstallTest extends TestCase
         $this->assertSame($before, file_get_contents($base.'/resources/views/layouts/admin.blade.php'));
     }
 
-    public function test_the_doctor_tests_storage_and_fails_when_the_layout_is_missing(): void
+    public function test_the_doctor_tests_storage_and_checks_the_layout(): void
     {
         Storage::fake('local');
         $this->appAt($this->copy('sidebar'));
@@ -186,8 +190,12 @@ class InstallTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles('guide'));
 
         config(['guide.layout.view' => 'layouts.gone']);
+        $this->assertSame(0, Artisan::call('guide:doctor', ['--no-storage-test' => true]));
+        $this->assertOutputHas(["The layout layouts.gone does not exist, so logged-in readers get the guide's own simple layout"]);
+
+        config(['guide.layout.view' => 'layouts.admin', 'guide.layout.section' => 'body']);
         $this->assertSame(1, Artisan::call('guide:doctor', ['--no-storage-test' => true]));
-        $this->assertOutputHas(['The layout layouts.gone does not exist.']);
+        $this->assertOutputHas(["layouts.admin has no @yield('body')"]);
     }
 
     private function assertOutputHas(array $texts): void

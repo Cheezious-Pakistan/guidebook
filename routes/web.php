@@ -7,6 +7,8 @@ use Cheezious\Guide\Http\Controllers\GuideMediaController;
 use Cheezious\Guide\Http\Controllers\GuidePageEditorController;
 use Cheezious\Guide\Http\Controllers\GuideSettingsController;
 use Cheezious\Guide\Http\Middleware\ApplyGuideSettings;
+use Cheezious\Guide\Http\Middleware\EnsureGuideWriter;
+use Cheezious\Guide\Http\Middleware\FollowAppGates;
 use Cheezious\Guide\Http\Middleware\KeepGuideOutOfSearchEngines;
 use Illuminate\Support\Facades\Route;
 
@@ -16,7 +18,7 @@ $path = trim((string) config('guide.path', 'guide'), '/');
 Route::get("{$path}/assets/{file}", AssetController::class)->middleware(ApplyGuideSettings::class)->where('file', '[A-Za-z0-9._-]+')->name('guide.assets');
 
 // Writing (registered before the reader's {chapter}/{page})
-Route::middleware([...(array) config('guide.auth_middleware', ['web', 'auth']), ApplyGuideSettings::class])->prefix($path)->group(function () {
+Route::middleware([...(array) config('guide.auth_middleware', ['web', 'auth']), ApplyGuideSettings::class, FollowAppGates::class, EnsureGuideWriter::class])->prefix($path)->group(function () {
     Route::get('manage', [GuideManageController::class, 'index'])->name('guide.manage');
     Route::post('manage/chapters', [GuideManageController::class, 'storeChapter'])->name('guide.chapters.store');
     Route::put('manage/chapters/{chapter}', [GuideManageController::class, 'updateChapter'])->name('guide.chapters.update');
@@ -42,7 +44,7 @@ Route::middleware([...(array) config('guide.auth_middleware', ['web', 'auth']), 
 });
 
 // Reading: public pages are open to visitors; everything else needs the guide permission
-Route::middleware([...(array) config('guide.middleware', ['web']), ApplyGuideSettings::class, 'throttle:guide', KeepGuideOutOfSearchEngines::class])->prefix($path)->group(function () {
+Route::middleware([...(array) config('guide.middleware', ['web']), ApplyGuideSettings::class, 'throttle:guide', KeepGuideOutOfSearchEngines::class, FollowAppGates::class])->prefix($path)->group(function () {
     Route::get('/', [GuideController::class, 'index'])->name('guide.index');
     Route::get('search', [GuideController::class, 'search'])->name('guide.search');
     Route::get('media/{media}', [GuideMediaController::class, 'show'])->name('guide.media');

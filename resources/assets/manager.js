@@ -1,6 +1,6 @@
 // Guide manager: drag chapters and pages into order, and the add, edit and delete dialogs.
 import Sortable from 'sortablejs';
-import { toast } from './ui.js';
+import { toast, fitLayout } from './ui.js';
 
 const manager = document.querySelector('[data-gm]');
 const root = document.querySelector('[data-gm-chapters]');
@@ -90,3 +90,5 @@ document.querySelectorAll('.g-dialog').forEach((dialog) => {
         if (event.target === dialog || event.target.closest('[data-g-close]')) dialog.close();
     });
 });
+
+fitLayout(document.querySelector('.guide-root'));

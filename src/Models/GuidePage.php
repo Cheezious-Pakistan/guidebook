@@ -50,10 +50,7 @@ class GuidePage extends Model
         'sort_order' => 'integer',
         'draft' => 'array',
         'draft_updated_at' => 'datetime',
-        'draft_updated_by' => 'integer',
         'published_at' => 'datetime',
-        'created_by' => 'integer',
-        'updated_by' => 'integer',
     ];
 
     public function chapter(): BelongsTo

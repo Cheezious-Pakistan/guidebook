@@ -2,6 +2,8 @@
 
 namespace Cheezious\Guide\Support;
 
+use Cheezious\Guide\Http\Middleware\FollowAppGates;
+use Cheezious\Guide\Http\Requests\GuideMediaRequest;
 use Cheezious\Guide\Install\AppScan;
 use Cheezious\Guide\Install\MenuItem;
 use Cheezious\Guide\Models\GuidePage;
@@ -10,7 +12,6 @@ use Cheezious\Guide\Services\GuideReader;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -50,11 +51,15 @@ class Health
             'readers' => fn () => $this->readers(),
             'admins' => fn () => $this->admins(),
             'layout' => fn () => $this->layout(),
+            'brand' => fn () => $this->brand(),
             'assets' => fn () => $this->assets(),
             'storage' => fn () => $this->storage($probeStorage),
+            'uploads' => fn () => $this->uploads(),
             'menu' => fn () => $this->menu(),
             'public' => fn () => $this->publicPages(),
             'screens' => fn () => $this->screens(),
+            'gates' => fn () => $this->gates(),
+            'address' => fn () => $this->address(),
             'seeders' => fn () => $this->seeders(),
             'activity' => fn () => [self::INFO, 'Activity log', ucfirst($this->activityLog->describe()).'.', null],
             'cleanup' => fn () => $this->cleanup(),
@@ -92,6 +97,10 @@ class Health
 
         $where = $this->permissions->hasModules() ? ' in the module "'.config('guide.access.module.name', 'Guide Management').'"' : '';
 
+        if (config('permission.teams')) {
+            return [self::WARN, 'Permissions', 'spatie teams are on, but the guide is one for the whole app: a role that may read or write in one team does so for every team, and after migrate the guide gives permissions back in one team only.', 'Give guide permissions only to roles meant for every team'];
+        }
+
         return [self::OK, 'Permissions', 'All '.count(Permissions::ALL)." guide permissions are there{$where}.", null];
     }
 
@@ -124,18 +133,33 @@ class Health
             array_filter(array_column((array) config('guide.layout.rules', []), 'view')),
         ));
         $section = (string) config('guide.layout.section', 'content');
+        $layout = app(Layout::class);
+        $inside = [];
 
         foreach ($views as $view) {
-            if (! View::exists($view)) {
-                return [self::FAIL, 'Layout', "The layout {$view} does not exist.", 'Set layout.view in config/guide.php (or run php artisan guide:install)'];
-            }
-
-            if (! preg_match('/@yield\(\s*[\'"]'.preg_quote($section, '/').'[\'"]/', (string) file_get_contents(View::getFinder()->find($view)))) {
-                return [self::FAIL, 'Layout', "{$view} has no @yield('{$section}'), so guide pages would be empty.", 'Set layout.section in config/guide.php'];
+            switch ($layout->shape($view, $section)) {
+                case 'missing':
+                    return [self::WARN, 'Layout', "The layout {$view} does not exist, so logged-in readers get the guide's own simple layout, without the app's menu.", 'Set layout.view in config/guide.php (or run php artisan guide:install)'];
+                case 'none':
+                    return [self::FAIL, 'Layout', "{$view} has no @yield('{$section}') and no {{ \$slot }}, so guide pages would be empty.", 'Set layout.section in config/guide.php'];
+                case 'slot':
+                    $inside[] = "{$view} (as its \$slot)";
+                    break;
+                default:
+                    $inside[] = "{$view} (section {$section})";
             }
         }
 
-        return [self::OK, 'Layout', 'Guide pages are shown inside '.implode(', ', $views)." (section {$section}).", null];
+        return [self::OK, 'Layout', 'Guide pages are shown inside '.implode(', ', $inside).'.', null];
+    }
+
+    private function brand(): array
+    {
+        $name = (string) config('guide.brand.name');
+
+        return $name === '' || $name === 'Laravel'
+            ? [self::WARN, 'App name', "The guide calls the app \"{$name}\" (APP_NAME is not set), in its titles and tips.", 'Set APP_NAME or GUIDE_BRAND, or the app name on the Settings screen']
+            : [self::OK, 'App name', "The guide calls the app \"{$name}\".", null];
     }
 
     private function assets(): array
@@ -144,14 +168,14 @@ class Health
 
         return Assets::files() && ! $missing
             ? [self::OK, 'Styles and scripts', count(Assets::files()).' files ready, served from /'.trim((string) config('guide.path', 'guide'), '/').'/assets.', null]
-            : [self::FAIL, 'Styles and scripts', 'The built files are missing from the package.', 'composer reinstall cheezious/laravel-guide'];
+            : [self::FAIL, 'Styles and scripts', Assets::files() ? 'Missing from the package: '.implode(', ', $missing).'.' : 'The built files are missing from the package.', 'composer reinstall cheezious/laravel-guide (and keep vendor/cheezious/laravel-guide/dist in the image)'];
     }
 
     private function storage(bool $probe): array
     {
         $disk = $this->media->diskName();
 
-        if (config("filesystems.disks.{$disk}") === null) {
+        if ($disk !== Settings::CUSTOM_DISK && config("filesystems.disks.{$disk}") === null) {
             return [self::FAIL, 'Picture storage', "The disk \"{$disk}\" is not in config/filesystems.php.", 'Set GUIDE_DISK to one of the disks in config/filesystems.php, or choose storage on the Settings screen'];
         }
 
@@ -163,15 +187,33 @@ class Health
 
         $problem = $this->probe($this->media->disk());
 
-        return $problem === null
-            ? [self::OK, 'Picture storage', $detail.' A test file was saved, read and deleted.', null]
-            : [self::FAIL, 'Picture storage', $detail.' '.$problem, 'Check the storage settings named above'];
+        if ($problem !== null) {
+            return [self::FAIL, 'Picture storage', $detail.' '.$problem, 'Check the storage settings named above'];
+        }
+
+        $detail .= ' A test file was saved, read and deleted.';
+
+        if ($disk !== Settings::CUSTOM_DISK && config("filesystems.disks.{$disk}.visibility") === 'public') {
+            return [self::WARN, 'Picture storage', $detail.' This disk makes files public: anyone with a picture\'s address can open it, even one on a members-only page.', 'Set GUIDE_DISK to a private disk (s3 or local), or choose one on the Settings screen'];
+        }
+
+        return [self::OK, 'Picture storage', $detail, null];
+    }
+
+    private function uploads(): array
+    {
+        $size = fn (int $kb) => GuideMediaRequest::size($kb);
+        $wanted = (int) config('guide.media.max_kb', 8192);
+
+        return GuideMediaService::cappedByServer()
+            ? [self::WARN, 'Picture uploads', 'The guide takes pictures up to '.$size($wanted).', but PHP takes files up to '.$size(GuideMediaService::maxKb()).', so bigger ones are turned down.', 'Raise upload_max_filesize and post_max_size in php.ini (and the web server\'s body limit, client_max_body_size in nginx) to at least '.$size($wanted)]
+            : [self::OK, 'Picture uploads', 'Pictures up to '.$size($wanted).' can be added.', null];
     }
 
     /** A disk in plain words: where it keeps files and which env variables set it. Never shows secrets. */
     public function describeDisk(string $disk): string
     {
-        $settings = (array) config("filesystems.disks.{$disk}", []);
+        $settings = $disk === Settings::CUSTOM_DISK ? (array) app(Settings::class)->customDisk() : (array) config("filesystems.disks.{$disk}", []);
         $env = $disk === Settings::CUSTOM_DISK ? [] : $this->scan->storageEnv($disk)['disk'];
         $from = fn (string $key) => isset($env[$key]) ? " ({$env[$key]})" : '';
         $name = $disk === Settings::CUSTOM_DISK ? 'the separate bucket set on the Settings screen' : "disk \"{$disk}\"";
@@ -250,17 +292,48 @@ class Health
         };
     }
 
+    private function gates(): array
+    {
+        $home = (string) config('guide.app_home', 'dashboard');
+
+        if (config('guide.app_gates', 'auto') === 'auto' && ! Route::has($home)) {
+            return [self::WARN, "The app's own checks", "There is no route named {$home}, so the guide follows none of the checks the app puts on its screens (a forced password change, for example).", "Set app_home to the app's main screen (or list app_gates) in config/guide.php"];
+        }
+
+        $guide = Route::getRoutes()->getByName('guide.manage');
+        $gates = $guide ? app(FollowAppGates::class)->gatesFor($guide) : [];
+
+        return $gates
+            ? [self::OK, "The app's own checks", 'Logged-in guide users also pass: '.implode(', ', array_map(fn ($gate) => class_basename(Str::before($gate, ':')), $gates)).'.', null]
+            : [self::INFO, "The app's own checks", "The app's main screen adds no checks for the guide to follow.", null];
+    }
+
+    private function address(): array
+    {
+        $path = trim((string) config('guide.path', 'guide'), '/');
+        $clashes = collect(Route::getRoutes()->getRoutes())
+            ->reject(fn ($route) => str_starts_with((string) $route->getName(), 'guide.'))
+            ->filter(fn ($route) => $route->uri() === $path || str_starts_with($route->uri(), $path.'/'))
+            ->map(fn ($route) => '/'.$route->uri())
+            ->unique()
+            ->values();
+
+        return $clashes->isEmpty()
+            ? [self::OK, 'Address', "The guide is at /{$path}; nothing else in the app uses it.", null]
+            : [self::WARN, 'Address', "The app has its own pages under /{$path} (".Str::limit($clashes->implode(', '), 160).'), so some addresses answer with the wrong page.', 'Set GUIDE_PATH to another address, for example help'];
+    }
+
     private function seeders(): array
     {
         $risks = $this->scan->seederRisks();
 
         if ($risks === []) {
-            return [self::OK, 'Permission seeders', 'No seeder deletes permissions it does not list.', null];
+            return [self::OK, 'Permission seeders', 'No seeder deletes permissions it does not list or sets roles to a fixed list.', null];
         }
 
         return config('guide.access.self_heal', true)
-            ? [self::INFO, 'Permission seeders', 'A seeder deletes modules or permissions it does not list ('.implode(', ', $risks).'). The guide puts its permissions, and who holds them, back after migrate and db:seed.', null]
-            : [self::WARN, 'Permission seeders', 'A seeder deletes modules or permissions it does not list ('.implode(', ', $risks).'), so the guide permissions disappear on every seed.', 'Turn access.self_heal back on in config/guide.php'];
+            ? [self::INFO, 'Permission seeders', 'A seeder deletes permissions it does not list or sets roles to a fixed list ('.implode(', ', $risks).'). The guide puts its permissions, and who holds them, back after migrate and db:seed.', null]
+            : [self::WARN, 'Permission seeders', 'A seeder deletes permissions it does not list or sets roles to a fixed list ('.implode(', ', $risks).'), so guide permissions disappear on every seed.', 'Turn access.self_heal back on in config/guide.php'];
     }
 
     private function cleanup(): array

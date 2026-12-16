@@ -171,11 +171,13 @@ class GuideContentRenderer
      */
     private function safeUrl(mixed $href): ?string
     {
-        if (! is_string($href) || ($href = trim($href)) === '') {
+        // Browsers drop tabs and line breaks inside links ("/<tab>/site" opens //site)
+        if (! is_string($href) || ($href = trim($href)) === '' || preg_match('/[\x00-\x1F\x7F]/', $href)) {
             return null;
         }
 
-        if (str_starts_with($href, '/') && ! str_starts_with($href, '//')) {
+        // A path in the app; "//site" and "/\site" open another site
+        if (preg_match('#^/(?![/\\\\])#', $href)) {
             return $href;
         }
 

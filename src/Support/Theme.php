@@ -39,6 +39,8 @@ class Theme
             '--guide-font' => $this->font($t['font'] ?? 'inherit'),
             '--guide-top' => max(0, (int) config('guide.layout.offset_top', 60)).'px',
             '--guide-gutter' => max(0, (int) config('guide.layout.gutter', 25)).'px',
+            '--guide-help-bottom' => max(0, min(400, (int) config('guide.help_button.offset_bottom', 20))).'px',
+            '--guide-help-side' => max(0, min(600, (int) config('guide.help_button.offset_side', 20))).'px',
         ];
     }
 

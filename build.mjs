@@ -15,13 +15,45 @@ await build({
     format: 'iife',
     target: ['es2022'],
     outdir: out,
-    legalComments: 'external',
+    // Notices stay inside the bundles: some Dockerfiles delete every *.txt
+    legalComments: 'eof',
     logLevel: 'warning',
 });
 
+/*
+ * Size rules: a block marked "/* fit: phone narrow *\/" before its @media also applies when the
+ * guide itself is that size (measured by fitLayout in ui.js), so a guide squeezed by an app's wide
+ * sidebar gets the narrow layout even on a wide screen. The @media stays for the first paint.
+ */
+function withSizeRules(css) {
+    const marker = /\/\* fit: ([a-z ]+) \*\/\s*@media[^{]+\{/g;
+    let out = '';
+    let last = 0;
+    let match;
+
+    while ((match = marker.exec(css))) {
+        let depth = 1;
+        let end = match.index + match[0].length;
+        for (; end < css.length && depth > 0; end++) depth += css[end] === '{' ? 1 : css[end] === '}' ? -1 : 0;
+
+        const sizes = match[1].trim().split(/\s+/);
+        const prefixes = sizes.map((size) => `.guide-root[data-guide-size="${size}"]`);
+        const body = css.slice(match.index + match[0].length, end - 1).replace(/\/\*[\s\S]*?\*\//g, '');
+        if (/@/.test(body)) throw new Error('fit blocks cannot hold other at-rules');
+        const copy = body.replace(/([^{}]+)\{([^{}]*)\}/g, (rule, selectors, decls) =>
+            `${selectors.split(',').map((sel) => sel.trim()).filter(Boolean).flatMap((sel) => prefixes.map((p) => `${p} ${sel}`)).join(',\n')} {${decls}}\n\n`);
+
+        out += `${css.slice(last, end)}\n\n/* The same, when the guide itself is ${sizes.join(' or ')} sized */\n${copy.trim()}\n`;
+        last = end;
+        marker.lastIndex = end;
+    }
+
+    return out + css.slice(last);
+}
+
 // Styles: base (scoped reset and controls) + reader; the editor and manager add theirs
-writeFileSync(`${out}/guide.css`, [`${src}/base.css`, `${src}/reader.css`].map((f) => readFileSync(f, 'utf8')).join('\n'));
-writeFileSync(`${out}/editor.css`, readFileSync(`${src}/editor.css`, 'utf8'));
+writeFileSync(`${out}/guide.css`, withSizeRules([`${src}/base.css`, `${src}/reader.css`].map((f) => readFileSync(f, 'utf8')).join('\n')));
+writeFileSync(`${out}/editor.css`, withSizeRules(readFileSync(`${src}/editor.css`, 'utf8')));
 writeFileSync(`${out}/app-pages.css`, readFileSync(`${src}/app-pages.css`, 'utf8'));
 
 // Icons: only the ones the guide uses, as one SVG sprite (Bootstrap Icons, MIT)
@@ -45,12 +77,7 @@ const symbols = [...used].sort().flatMap((name) => {
     const body = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
     return [`<symbol id="${name}" viewBox="0 0 16 16">${body.trim()}</symbol>`];
 });
-writeFileSync(`${out}/icons.svg`, `<svg xmlns="http://www.w3.org/2000/svg">${symbols.join('')}</svg>`);
-// One notice file for the bundled open-source code and icons
-const legal = readdirSync(out).filter((f) => f.endsWith('.LEGAL.txt'));
-writeFileSync(`${out}/LICENSES.txt`, ['Bootstrap Icons (https://icons.getbootstrap.com), MIT License, Copyright (c) 2019-2024 The Bootstrap Authors',
-    ...new Set(legal.map((f) => readFileSync(`${out}/${f}`, 'utf8').trim()))].join('\n\n') + '\n');
-legal.forEach((f) => rmSync(`${out}/${f}`));
+writeFileSync(`${out}/icons.svg`, `<svg xmlns="http://www.w3.org/2000/svg"><!-- Bootstrap Icons (https://icons.getbootstrap.com), MIT License, Copyright (c) 2019-2024 The Bootstrap Authors -->${symbols.join('')}</svg>`);
 
 const manifest = {};
 for (const file of readdirSync(out)) {

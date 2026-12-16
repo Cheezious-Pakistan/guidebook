@@ -1,5 +1,11 @@
 /* Guide manager and page editor. Colours come from theme.css (--guide-*). */
 
+/* Form screens (manager, editor, settings) do not animate between pages: a form post that
+   redirects skips the transition, and Chrome reports that as an error. */
+@view-transition {
+    navigation: none;
+}
+
 /* ================= Guide manager ================= */
 
 .gm {
@@ -213,6 +219,7 @@
     color: var(--guide-muted);
 }
 
+/* fit: phone */
 @media (max-width: 575.98px) {
     .gm-chapter-bar {
         flex-direction: column;
@@ -228,12 +235,27 @@
     }
 }
 
+/* The same, when the guide itself is phone sized */
+.guide-root[data-guide-size="phone"] .gm-chapter-bar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+.guide-root[data-guide-size="phone"] .gm-page {
+        grid-template-columns: 24px minmax(0, 1fr);
+    }
+
+.guide-root[data-guide-size="phone"] .gm-page .gm-actions {
+        grid-column: 2;
+    }
+
+
 /* ================= Page editor ================= */
 
 .ge {
     --ge-ease: cubic-bezier(.2, .8, .2, 1);
-    margin: -25px;
-    min-height: calc(100vh - 60px);
+    margin: calc(var(--guide-gutter-top, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-right, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-bottom, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-left, var(--guide-gutter, 25px)) * -1);
+    min-height: calc(var(--guide-viewport, 100vh) - var(--guide-top, 60px));
 }
 
 .ge :focus-visible {
@@ -247,7 +269,7 @@
 
 .ge-bar {
     position: sticky;
-    top: 60px;
+    top: var(--guide-top, 60px);
     z-index: 800;
     display: flex;
     flex-wrap: wrap;
@@ -1147,13 +1169,16 @@
     }
 }
 
+/* Phone gutters until fitLayout has measured the real ones */
 @media (max-width: 575.98px) {
-    .ge {
+    .guide-root:not([data-guide-fit]) .ge {
         margin: -16px -12px;
     }
+}
 
+/* fit: phone */
+@media (max-width: 575.98px) {
     .ge-bar {
-        top: 60px;
         padding: 10px 12px;
     }
 
@@ -1191,6 +1216,46 @@
         margin-left: 44px;
     }
 }
+
+/* The same, when the guide itself is phone sized */
+.guide-root[data-guide-size="phone"] .ge-bar {
+        padding: 10px 12px;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-bar-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-canvas {
+        padding: 24px 10px 120px;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-title {
+        font-size: 1.75rem;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-block {
+        grid-template-columns: 24px minmax(0, 1fr);
+        padding-right: 8px;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-add-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+.guide-root[data-guide-size="phone"] .ge-step {
+        grid-template-columns: 44px minmax(0, 1fr) 30px;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-step-side .ge-step-handle {
+        display: none;
+    }
+
+.guide-root[data-guide-size="phone"] .ge-add-step {
+        margin-left: 44px;
+    }
+
 
 /* Explaining a picture: numbered points, boxes and blur */
 .ge-shot-tools {
@@ -1699,7 +1764,7 @@
 
 .gs-nav {
     position: sticky;
-    top: calc(var(--guide-top) + 16px);
+    top: calc(var(--guide-top, 60px) + 16px);
     display: grid;
     gap: 2px;
 }
@@ -1755,7 +1820,7 @@
     background: var(--guide-surface);
     border: 1px solid var(--guide-line);
     border-radius: var(--guide-radius);
-    scroll-margin-top: calc(var(--guide-top) + 16px);
+    scroll-margin-top: calc(var(--guide-top, 60px) + 16px);
 }
 
 .gs-section-head {
@@ -2098,7 +2163,7 @@
 
 .gs-preview-wrap {
     position: sticky;
-    top: calc(var(--guide-top) + 16px);
+    top: calc(var(--guide-top, 60px) + 16px);
     display: grid;
     gap: 12px;
 }
@@ -2541,6 +2606,7 @@
     margin-left: 4px;
 }
 
+/* fit: phone narrow medium */
 @media (max-width: 1199.98px) {
     .gs-appearance {
         grid-template-columns: minmax(0, 1fr);
@@ -2552,6 +2618,22 @@
     }
 }
 
+/* The same, when the guide itself is phone or narrow or medium sized */
+.guide-root[data-guide-size="phone"] .gs-appearance,
+.guide-root[data-guide-size="narrow"] .gs-appearance,
+.guide-root[data-guide-size="medium"] .gs-appearance {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+.guide-root[data-guide-size="phone"] .gs-preview-wrap,
+.guide-root[data-guide-size="narrow"] .gs-preview-wrap,
+.guide-root[data-guide-size="medium"] .gs-preview-wrap {
+        position: static;
+        max-width: 420px;
+    }
+
+
+/* fit: phone narrow */
 @media (max-width: 899.98px) {
     .gs-layout {
         grid-template-columns: minmax(0, 1fr);
@@ -2559,7 +2641,7 @@
     }
 
     .gs-nav {
-        top: var(--guide-top);
+        top: var(--guide-top, 60px);
         z-index: 5;
         display: flex;
         gap: 4px;
@@ -2582,6 +2664,41 @@
     }
 }
 
+/* The same, when the guide itself is phone or narrow sized */
+.guide-root[data-guide-size="phone"] .gs-layout,
+.guide-root[data-guide-size="narrow"] .gs-layout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+
+.guide-root[data-guide-size="phone"] .gs-nav,
+.guide-root[data-guide-size="narrow"] .gs-nav {
+        top: var(--guide-top, 60px);
+        z-index: 5;
+        display: flex;
+        gap: 4px;
+        padding: 8px 0;
+        overflow-x: auto;
+        background: var(--guide-paper);
+        scrollbar-width: none;
+    }
+
+.guide-root[data-guide-size="phone"] .gs-nav-link,
+.guide-root[data-guide-size="narrow"] .gs-nav-link {
+        white-space: nowrap;
+    }
+
+.guide-root[data-guide-size="phone"] .gs-section,
+.guide-root[data-guide-size="narrow"] .gs-section {
+        padding: 20px 16px;
+    }
+
+.guide-root[data-guide-size="phone"] .gs-mode-panel,
+.guide-root[data-guide-size="narrow"] .gs-mode-panel {
+        padding-left: 0;
+    }
+
+
 @media (prefers-reduced-motion: reduce) {
     .gs-switch input,
     .gs-switch input::before,
@@ -2590,4 +2707,10 @@
     .gs-mode {
         transition: none;
     }
+}
+
+/* The app's content area has no padding of its own: the manager and settings bring theirs */
+.guide-root[data-guide-flush] > .gm {
+    padding-left: 24px;
+    padding-right: 24px;
 }

@@ -2,6 +2,8 @@
 
 namespace Cheezious\Guide\Support;
 
+use Illuminate\Support\Facades\Vite;
+
 /**
  * The guide's browser files (built into dist/) and the theme stylesheet,
  * served by the package with content-hash addresses so they can be cached
@@ -13,7 +15,6 @@ class Assets
         'js' => 'application/javascript; charset=utf-8',
         'css' => 'text/css; charset=utf-8',
         'svg' => 'image/svg+xml',
-        'txt' => 'text/plain; charset=utf-8',
     ];
 
     /** @var array<string,string>|null */
@@ -22,6 +23,14 @@ class Assets
     public static function url(string $file): string
     {
         return route('guide.assets', $file).'?v='.self::version($file);
+    }
+
+    /** ' nonce="..."' when the app gives its scripts and styles a CSP nonce (Vite::useCspNonce), else ''. */
+    public static function nonce(): string
+    {
+        $nonce = Vite::cspNonce();
+
+        return $nonce ? ' nonce="'.e($nonce).'"' : '';
     }
 
     public static function version(string $file): string

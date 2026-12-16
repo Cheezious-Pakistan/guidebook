@@ -4,8 +4,6 @@ namespace Cheezious\Guide\Support;
 
 use Cheezious\Guide\Models\GuideSetting;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
@@ -15,7 +13,8 @@ use Throwable;
  * config/guide.php are not stored, so the config file stays the default.
  *
  * Secrets (a separate bucket's access keys) are stored encrypted with the
- * app key and never sent back to the browser.
+ * app key, never sent back to the browser and never put into the config, so
+ * they cannot end up in a cached config file.
  */
 class Settings
 {
@@ -31,9 +30,6 @@ class Settings
     private static ?\WeakMap $replaced = null;
 
     private ?array $values = null;
-
-    /** The table exists (remembered once true: tables do not disappear while the app runs). */
-    private static bool $table = false;
 
     private bool $applied = false;
 
@@ -51,7 +47,7 @@ class Settings
         $this->values = [];
 
         try {
-            if (! self::$table && ! (self::$table = Schema::hasTable('guide_settings'))) {
+            if (! Installed::has('guide_settings')) {
                 return $this->values;
             }
 
@@ -103,11 +99,9 @@ class Settings
 
         $values = array_filter($this->all(), fn ($key) => ! str_starts_with($key, 'storage.custom.') && $key !== 'storage.mode', ARRAY_FILTER_USE_KEY);
 
-        // Registered whenever it is set, so pictures saved there keep showing after switching away
-        config(['filesystems.disks.'.self::CUSTOM_DISK => $custom = $this->customDisk()]);
-        Storage::forgetDisk(self::CUSTOM_DISK);
-
-        if ($custom !== null && $this->get('storage.mode') === 'custom') {
+        // The separate bucket is only named here; its keys never go into the config
+        // (GuideMediaService builds that disk when it is used)
+        if ($this->get('storage.mode') === 'custom' && $this->customDisk() !== null) {
             $values['storage.disk'] = self::CUSTOM_DISK;
         }
 

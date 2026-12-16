@@ -3,8 +3,6 @@
 /* Shared by the reader and the page editor, which shows blocks the way readers see them */
 .guide,
 .ge {
-    --guide-gutter: 25px;
-    --guide-top: 60px;
     --guide-ease: cubic-bezier(.2, .8, .2, 1);
     --guide-tint-rule: color-mix(in srgb, var(--guide-accent) 22%, var(--guide-surface));
     --guide-warn-bg: #F5ECDB;
@@ -15,8 +13,9 @@
 .guide {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
-    min-height: calc(100vh - var(--guide-top));
-    margin: calc(var(--guide-gutter) * -1);
+    min-height: calc(var(--guide-viewport, 100vh) - var(--guide-top, 60px));
+    /* Out to the edges of the app's content area (measured in ui.js fitLayout; config values until then) */
+    margin: calc(var(--guide-gutter-top, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-right, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-bottom, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-left, var(--guide-gutter, 25px)) * -1);
     /* The rail's rule runs the full height of the page, not just the sticky rail */
     background: linear-gradient(var(--guide-line), var(--guide-line)) 279px 0 / 1px 100% no-repeat;
 }
@@ -140,8 +139,8 @@ html:has(.guide) {
 
 .guide-rail {
     position: sticky;
-    top: var(--guide-top);
-    height: calc(100vh - var(--guide-top));
+    top: var(--guide-top, 60px);
+    height: calc(var(--guide-viewport, 100vh) - var(--guide-top, 60px));
     overflow-y: auto;
     padding: 22px 20px 40px;
     scrollbar-width: thin;
@@ -409,7 +408,7 @@ html:has(.guide) {
 .guide-h2,
 .guide-h3 {
     color: var(--guide-ink);
-    scroll-margin-top: calc(var(--guide-top) + 24px);
+    scroll-margin-top: calc(var(--guide-top, 60px) + 24px);
     text-wrap: balance;
 }
 
@@ -1207,7 +1206,7 @@ figure.guide-shot {
         display: flex;
         flex-direction: column;
         position: sticky;
-        top: calc(var(--guide-top) + 34px);
+        top: calc(var(--guide-top, 60px) + 34px);
         align-self: start;
         margin-top: 64px;
     }
@@ -1450,6 +1449,7 @@ figure.guide-shot {
 
 /* -- Smaller screens: contents become a drawer -- */
 
+/* fit: phone narrow */
 @media (max-width: 991.98px) {
     .guide {
         grid-template-columns: minmax(0, 1fr);
@@ -1536,11 +1536,15 @@ figure.guide-shot {
     }
 }
 
+/* Phone gutters until fitLayout has measured the real ones */
 @media (max-width: 575.98px) {
-    .guide {
+    .guide-root:not([data-guide-fit]) .guide {
         margin: -16px -12px;
     }
+}
 
+/* fit: phone */
+@media (max-width: 575.98px) {
     .guide-main {
         padding: 20px 16px 56px;
     }

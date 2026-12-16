@@ -8,6 +8,7 @@ use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Support\Access;
 use Cheezious\Guide\Support\ActivityLog;
 use Cheezious\Guide\Support\Assets;
+use Cheezious\Guide\Support\Installed;
 use Cheezious\Guide\Support\Layout;
 use Cheezious\Guide\Support\Theme;
 use Cheezious\Guide\Tests\Fixtures\User;
@@ -41,19 +42,61 @@ class HostAdaptersTest extends TestCase
         $owner->assignRole(Role::create(['name' => 'Owner', 'guard_name' => 'web']));
         $this->assertTrue($access->isAdmin($owner), 'role named in config');
 
-        $withMethod = new class extends User
+        $withMethod = fn (string $email) => (new class extends User
         {
             public function isAdmin(): bool
             {
                 return $this->email === 'owner@example.test';
             }
-        };
-        $this->assertTrue($access->isAdmin($withMethod->forceFill(['email' => 'owner@example.test'])), 'User::isAdmin() is used');
-        $this->assertFalse($access->isAdmin($withMethod->forceFill(['email' => 'staff@example.test'])));
+        })->forceFill(['email' => $email]);
+        $this->assertTrue($access->isAdmin($withMethod('owner@example.test')), 'User::isAdmin() is used');
+        $this->assertFalse($access->isAdmin($withMethod('staff@example.test')));
 
-        config(['guide.access.admin' => fn ($user) => $user->email === 'boss@example.test']);
+        // A string rule survives config:cache, unlike a closure
+        config(['guide.access.admin' => AdminRule::class.'@check']);
         $this->assertTrue($access->isAdmin(User::create(['name' => 'Boss', 'email' => 'boss@example.test', 'password' => 'x'])));
         $this->assertFalse($access->isAdmin($this->superAdmin()));
+        config(['guide.access.admin' => AdminRule::class.'::check']);
+        $this->assertTrue($access->isAdmin(User::create(['name' => 'Boss 2', 'email' => 'boss@example.test2', 'password' => 'x'])));
+        // An array callable from a 0.3 config still counts
+        config(['guide.access.admin' => [AdminRule::class, 'check']]);
+        $this->assertTrue($access->isAdmin(User::create(['name' => 'Boss 3', 'email' => 'boss@example.test3', 'password' => 'x'])));
+        $this->assertFalse($access->isAdmin($this->superAdmin()));
+
+        // Roles with a flag column of the app's choosing, or role names only
+        Schema::table('roles', fn ($table) => $table->boolean('is_system')->default(false));
+        Installed::forget();
+        config(['guide.access.admin' => 'flag:is_system']);
+        // (set directly: Eloquent remembers the columns it saw before is_system was added)
+        $root = Role::create(['name' => 'Root', 'guard_name' => 'web']);
+        DB::table('roles')->where('id', $root->id)->update(['is_system' => true]);
+        $system = $this->plainUser();
+        $system->assignRole($root->fresh());
+        $this->assertTrue($access->isAdmin($system));
+        $this->assertFalse($access->isAdmin($this->superAdmin()), 'is_admin no longer counts');
+        config(['guide.access.admin' => 'roles', 'guide.access.admin_roles' => ['Super Admin']]);
+        $flagOnly = $this->plainUser();
+        $flagOnly->assignRole(Role::create(['name' => 'Flagged', 'guard_name' => 'web', 'is_admin' => true]));
+        $this->assertFalse($access->isAdmin($flagOnly));
+        $this->assertTrue($access->isAdmin($this->superAdmin()));
+    }
+
+    public function test_the_app_can_add_its_own_condition_and_open_reading_to_everyone(): void
+    {
+        $reader = $this->userWithPermissions(['view_guide', 'update_guide']);
+        config(['guide.access.check' => AdminRule::class.'@moduleOn']);
+        AdminRule::$off = ['update_guide'];
+
+        $this->assertTrue(app(Access::class)->allows($reader, 'view_guide'));
+        $this->assertFalse(app(Access::class)->allows($reader, 'update_guide'), 'the app switched it off');
+        $this->assertTrue(app(Access::class)->allows($this->superAdmin(), 'update_guide'), 'admins always pass');
+
+        $member = $this->plainUser();
+        $this->actingAs($member)->get(route('guide.index'))->assertForbidden();
+        config(['guide.access.readers' => 'members']);
+        $this->actingAs($member)->get(route('guide.index'))->assertOk();
+        $this->assertFalse(app(Access::class)->allows($member, 'update_guide'));
+        AdminRule::$off = [];
     }
 
     public function test_writer_actions_go_to_an_activity_log_with_model_columns(): void
@@ -210,9 +253,46 @@ class HostAdaptersTest extends TestCase
 
         $this->assertSame('guide::public', $layout->for(null)['view']);
         $this->assertSame('layouts.learner', $layout->for($learner)['view']);
-        $this->assertSame('layouts.uploader', $layout->for($this->userWithPermissions(['upload_file']))['view']);
+        $this->assertSame('guide::public', $layout->for($this->userWithPermissions(['upload_file']))['view'], 'a layout that does not exist: the guide\'s own');
         $this->assertSame('layouts.admin', $layout->for($this->plainUser())['view']);
 
         $this->actingAs($learner)->get(route('guide.index'))->assertOk()->assertSee('Learner menu');
+        $this->actingAs($this->userWithPermissions(['view_guide', 'upload_file']))->get(route('guide.index'))->assertOk()
+            ->assertSee('class="guide-public-top"', false)
+            ->assertDontSee('guide-public-login', false);
+    }
+
+    public function test_a_component_layout_that_prints_its_slot_hosts_the_guide(): void
+    {
+        config(['guide.layout.view' => 'layouts.component']);
+
+        $this->assertSame(['guide::slot', 'layouts.component'], array_values(array_intersect_key(app(Layout::class)->for($this->plainUser()), array_flip(['view', 'host']))));
+        $this->actingAs($this->userWithPermissions(['view_guide']))->get(route('guide.index'))
+            ->assertOk()
+            ->assertSee('Component menu')
+            ->assertSee('<title>Guide</title>', false)
+            ->assertSee('class="guide-root"', false);
+
+        // Titles are escaped once
+        $chapter = GuideChapter::create(['title' => 'Orders', 'slug' => 'orders', 'is_active' => true]);
+        GuidePage::create(['guide_chapter_id' => $chapter->id, 'title' => "Orders & what's new", 'slug' => 'new', 'blocks' => [], 'status' => GuidePage::STATUS_PUBLISHED, 'published_at' => now()]);
+        $this->get(route('guide.show', ['orders', 'new']))->assertOk()->assertSee('<title>Orders &amp; what&#039;s new</title>', false);
+    }
+}
+
+/** An app's own rules, given as "Class@method" strings in config/guide.php. */
+class AdminRule
+{
+    /** @var array<int,string> */
+    public static array $off = [];
+
+    public static function check($user): bool
+    {
+        return str_starts_with((string) $user->email, 'boss@');
+    }
+
+    public function moduleOn($user, string $permission): bool
+    {
+        return ! in_array($permission, self::$off, true);
     }
 }

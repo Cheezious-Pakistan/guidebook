@@ -175,7 +175,7 @@
                 <div class="g-dialog-body">
                     <div class="g-field">
                         <label class="g-label" for="gmAddPageChapter">Chapter</label>
-                        <select id="gmAddPageChapter" name="guide_chapter_id" class="g-select" required>
+                        <select data-no-select2 data-select2-ignore id="gmAddPageChapter" name="guide_chapter_id" class="g-select" required>
                             @foreach ($chapters as $chapter)
                                 <option value="{{ $chapter->id }}">{{ $loop->iteration }}. {{ $chapter->title }}</option>
                             @endforeach

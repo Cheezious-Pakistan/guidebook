@@ -20,6 +20,13 @@ return [
     'middleware' => ['web'],
     'auth_middleware' => ['web', 'auth'],
 
+    // Checks the app puts on its own screens ("change your password first")
+    // that logged-in guide users pass too. "auto": what the app_home route runs
+    // beyond the guide's own middleware (never signing in, permissions or rate
+    // limits). Or a list of middleware names; [] for none.
+    'app_gates' => 'auto',
+    'app_home' => 'dashboard',
+
     /*
     | The app layout the guide is shown inside. It must render the section
     | named below. Rules pick another layout for some readers, for example
@@ -35,6 +42,11 @@ return [
         'rules' => [],
         'offset_top' => 60,
         'gutter' => 25,
+        // The page measures the real values (sticky bars, padding, scroll box, at
+        // every screen size) and uses the two above only until it has. region: the
+        // CSS selector of the app's content area, when it is not <main>.
+        'measure' => true,
+        'region' => null,
     ],
 
     // The app's name and logo, used in the guide's titles and for visitors.
@@ -107,33 +119,52 @@ return [
         'position' => 'form',
     ],
 
-    // A Help button on every screen of the app, for people who can read the guide.
-    // position: bottom-right or bottom-left.
+    // A Help button on the app's screens behind its log in, for people who can read the
+    // guide. position: bottom-right or bottom-left; offset_bottom and offset_side in px
+    // (raise them when the app has a bar or buttons there); except: route names or
+    // paths where it never shows, for example ['player.*', 'quiz/*'].
     'help_button' => [
         'enabled' => false,
         'text' => 'Help',
         'position' => 'bottom-right',
+        'offset_bottom' => 20,
+        'offset_side' => 20,
+        'except' => [],
     ],
 
     /*
-    | Who is an admin (can do everything, and change these settings).
-    | "auto": User::isAdmin() if the app has it, else roles with an
-    | is_admin column, else the role names below. A callable also works.
+    | Who is an admin (can do everything, and change these settings):
+    | "auto": User::isAdmin() if the app has it, else roles with an is_admin
+    | column, else the role names below. "method": User::isAdmin() only.
+    | "flag:is_system": roles with that column set. "roles": the names below.
+    | "App\Support\GuideAdmins@check": the app's own rule, given the user
+    | (a string, unlike a closure, survives config:cache).
     */
     'access' => [
         'admin' => 'auto',
         'admin_roles' => ['Super Admin'],
         'guard' => 'web',
-        // Who may read after installing: 'all_roles' or 'none'.
+        // Who can read: 'permission' (view_guide) or 'members' (every logged-in user).
+        'readers' => 'permission',
+        // The app's own extra condition, as "Class@method": given the user and the
+        // permission name; returning false denies it. Admins are not asked.
+        'check' => null,
+        // Which roles can read after installing (and roles a seeder creates later):
+        // 'all_roles', 'none' or a list of role names.
         'readers_on_install' => 'all_roles',
         // Put the guide permissions (and who holds them) back after migrate and
         // db:seed, for permission seeders that delete what they do not list.
         'self_heal' => true,
         // The permission group used when the app keeps permissions in modules.
+        // parent: where the module goes when modules form a tree (a parent_id
+        // column). 'auto' puts it under a "Guide" parent when the app's
+        // permissions sit on child modules; a slug picks an existing parent;
+        // null keeps it at the top.
         'module' => [
             'table' => 'modules',
             'slug' => 'guide_management',
             'name' => 'Guide Management',
+            'parent' => 'auto',
         ],
     ],
 

@@ -25,7 +25,6 @@ class GuideMedia extends Model
         'size' => 'integer',
         'width' => 'integer',
         'height' => 'integer',
-        'uploaded_by' => 'integer',
     ];
 
     public function getRouteKeyName(): string

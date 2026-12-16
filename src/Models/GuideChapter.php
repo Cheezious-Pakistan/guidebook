@@ -24,7 +24,6 @@ class GuideChapter extends Model
     protected $casts = [
         'sort_order' => 'integer',
         'is_active' => 'boolean',
-        'created_by' => 'integer',
     ];
 
     public function pages(): HasMany

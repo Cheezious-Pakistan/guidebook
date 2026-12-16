@@ -6,13 +6,17 @@ use Carbon\CarbonInterface;
 use Cheezious\Guide\Models\GuideMedia;
 use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Models\GuidePageRevision;
+use Cheezious\Guide\Support\ImageMetadata;
+use Cheezious\Guide\Support\Settings;
 use Illuminate\Contracts\Auth\Authenticatable as User;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Pictures for the guide, kept under guide/ on the guide's disk (the app's
@@ -21,12 +25,26 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class GuideMediaService
 {
+    private ?Filesystem $custom = null;
+
     private const IMAGE_TYPES = [
         IMAGETYPE_PNG => 'image/png',
         IMAGETYPE_JPEG => 'image/jpeg',
         IMAGETYPE_WEBP => 'image/webp',
         IMAGETYPE_GIF => 'image/gif',
     ];
+
+    /** The largest picture in KB: the setting, or less when PHP's upload limits are lower. */
+    public static function maxKb(): int
+    {
+        return max(1, min((int) config('guide.media.max_kb', 8192), intdiv(UploadedFile::getMaxFilesize(), 1024)));
+    }
+
+    /** True when PHP's upload limits are below the setting. */
+    public static function cappedByServer(): bool
+    {
+        return self::maxKb() < (int) config('guide.media.max_kb', 8192);
+    }
 
     /**
      * @throws ValidationException
@@ -49,7 +67,15 @@ class GuideMediaService
         $mime = self::IMAGE_TYPES[$info[2]];
         $extension = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp', 'image/gif' => 'gif'][$mime];
         $folder = trim((string) config('guide.storage.path', 'guide'), '/').'/'.now()->format('Y/m');
-        $path = $file->storeAs($folder, Str::random(40).'.'.$extension, ['disk' => $this->diskName()]);
+        $bytes = ImageMetadata::strip((string) file_get_contents($file->getRealPath()), $mime);
+
+        try {
+            $path = $folder.'/'.Str::random(40).'.'.$extension;
+            $path = $this->disk()->put($path, $bytes) ? $path : false;
+        } catch (Throwable $e) {
+            report($e);
+            $path = false;
+        }
 
         if ($path === false) {
             throw ValidationException::withMessages(['file' => 'The picture could not be saved. Please try again.']);
@@ -61,7 +87,7 @@ class GuideMediaService
             'disk' => $this->diskName(),
             'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
             'mime_type' => $mime,
-            'size' => $file->getSize(),
+            'size' => strlen($bytes),
             'width' => $info[0],
             'height' => $info[1],
             'uploaded_by' => $uploader->getAuthIdentifier(),
@@ -129,16 +155,33 @@ class GuideMediaService
             }
         });
 
-        $unused = GuideMedia::where('created_at', '<', $uploadedBefore)->whereNotIn('key', array_unique($used))->get();
+        // Compared here, not in SQL: a long key list passes some databases' parameter limits
+        $used = array_flip($used);
+        $unused = GuideMedia::where('created_at', '<', $uploadedBefore)->lazyById(200)->reject(fn (GuideMedia $media) => isset($used[$media->key]));
 
-        if (! $dryRun) {
-            foreach ($unused as $media) {
-                $this->diskFor($media)->delete($media->path);
+        if ($dryRun) {
+            return $unused->count();
+        }
+
+        $deleted = 0;
+
+        foreach ($unused as $media) {
+            // The row goes only once the file is gone, so a storage problem never leaves files nobody knows about
+            try {
+                $disk = $this->diskFor($media);
+                $gone = $disk->delete($media->path) || ! $disk->exists($media->path);
+            } catch (Throwable $e) {
+                report($e);
+                $gone = false;
+            }
+
+            if ($gone) {
                 $media->delete();
+                $deleted++;
             }
         }
 
-        return $unused->count();
+        return $deleted;
     }
 
     public function url(?string $key): ?string
@@ -156,13 +199,32 @@ class GuideMediaService
 
     public function disk(): Filesystem
     {
-        return Storage::disk($this->diskName());
+        return $this->resolve($this->diskName());
     }
 
     /** The disk a picture was saved on (pictures from before disks were noted use the current one). */
     public function diskFor(GuideMedia $media): Filesystem
     {
-        return Storage::disk($media->disk ?: $this->diskName());
+        return $this->resolve($media->disk ?: $this->diskName());
+    }
+
+    /**
+     * A disk by name. The separate bucket set on the Settings screen is built
+     * from its saved settings here, so its keys never sit in the app's config.
+     */
+    public function resolve(string $name): Filesystem
+    {
+        if ($name !== Settings::CUSTOM_DISK) {
+            return Storage::disk($name);
+        }
+
+        $config = app(Settings::class)->customDisk();
+
+        if ($config === null) {
+            throw new RuntimeException('The separate picture bucket is not set up on the guide Settings screen.');
+        }
+
+        return $this->custom ??= Storage::build($config);
     }
 
     /**

@@ -3,11 +3,12 @@ import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import Sortable from 'sortablejs';
-import { icon, toast } from './ui.js';
+import { icon, toast, fitLayout } from './ui.js';
 
 const root = document.querySelector('[data-guide-editor]');
 const state = JSON.parse(document.getElementById('guideEditorState').textContent);
-const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+// Layouts without the csrf-token meta tag still work: the page state carries the token
+const csrf = document.querySelector('meta[name="csrf-token"]')?.content || state.csrf;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const draft = {
@@ -184,9 +185,15 @@ function richText(doc, onChange, placeholder) {
 /* ---------- pictures ---------- */
 
 async function uploadPicture(file) {
+    const limit = state.maxKb >= 1024 ? `${Math.round((state.maxKb / 1024) * 10) / 10} MB` : `${state.maxKb} KB`;
+    const tooBig = new Error(`The picture is too big. Use one under ${limit}.`);
+    if (state.maxKb && file.size > state.maxKb * 1024) throw tooBig;
     const form = new FormData();
     form.append('file', file);
-    const json = await request(state.urls.media, 'POST', form);
+    // 413: the web server or PHP refused the request body before the guide saw it
+    const json = await request(state.urls.media, 'POST', form).catch((error) => {
+        throw error.status === 413 ? tooBig : error;
+    });
     media[json.key] = { url: json.url, width: json.width, height: json.height };
     return json.key;
 }
@@ -928,7 +935,7 @@ const editorsFor = {
     },
 
     screen_link(block) {
-        const select = el('select', { class: 'g-select', 'aria-label': 'Screen' },
+        const select = el('select', { class: 'g-select', 'aria-label': 'Screen', 'data-no-select2': '', 'data-select2-ignore': '' },
             el('option', { value: '', text: 'Choose a screen' }),
             state.screens.map((screen) => el('option', { value: screen.route, text: screen.label, selected: block.data.route === screen.route })));
         const label = field({ class: 'g-input', placeholder: 'Button text after "Go to" (optional)', maxlength: 80, 'aria-label': 'Button text' }, block.data.label, (v) => { block.data.label = v; preview(); });
@@ -1253,3 +1260,5 @@ showSaved(state.draft.blocks?.length || state.draft.title ? 'All changes saved' 
 if (!draft.blocks.length && draft.title) {
     summaryInput.focus();
 }
+
+fitLayout(document.querySelector('.guide-root'));

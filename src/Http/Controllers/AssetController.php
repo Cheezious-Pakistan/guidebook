@@ -16,7 +16,8 @@ class AssetController extends Controller
             $content = app(Theme::class)->css();
         } else {
             $path = Assets::path($file);
-            abort_if($path === null, 404);
+            // A file removed from vendor (a Dockerfile cleaning up) is missing, not a crash
+            abort_if($path === null || ! is_readable($path), 404);
             $content = (string) file_get_contents($path);
         }
 

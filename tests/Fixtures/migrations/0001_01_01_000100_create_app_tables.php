@@ -41,6 +41,32 @@ return new class extends Migration
             $table->timestamps();
         });
 
+        // Shaped like HRMS: modules in a tree, plus a required column the guide does not know
+        Schema::create('tree_modules', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('parent_id')->nullable();
+            $table->string('name')->unique();
+            $table->string('slug')->unique();
+            $table->string('display_name');
+            $table->string('description')->nullable();
+            $table->string('icon')->nullable();
+            $table->boolean('is_enabled')->default(true);
+            $table->integer('sort_order')->default(1);
+            $table->timestamps();
+        });
+
+        // A strict activity log: short required columns
+        Schema::create('strict_logs', function (Blueprint $table) {
+            $table->id();
+            $table->string('action');
+            $table->string('model');
+            $table->unsignedBigInteger('model_id');
+            $table->string('label');
+            $table->string('message');
+            $table->string('severity');
+            $table->timestamps();
+        });
+
         (include __DIR__.'/../../../vendor/spatie/laravel-permission/database/migrations/create_permission_tables.php.stub')->up();
 
         Schema::table('roles', fn (Blueprint $table) => $table->boolean('is_admin')->default(false));

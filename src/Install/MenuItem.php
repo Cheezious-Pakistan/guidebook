@@ -249,7 +249,13 @@ final class MenuItem
             $body = implode("\n", array_map(fn ($line) => $line === '' ? '' : $unit.$line, explode("\n", $anchor)));
         }
 
-        return $base."@guidecan('view_guide')\n".$body."\n".$base.'@endguidecan';
+        $unit = $this->unit($lines, $blocks, str_contains($base, "\t"));
+        $body = implode("\n", array_map(fn ($line) => $line === '' ? '' : $unit.$line, explode("\n", $body)));
+
+        // Route::has: removing the package later must not break the app's layout
+        return $base."@if (Route::has('guide.index'))\n"
+            .$base.$unit."@guidecan('view_guide')\n".$body."\n".$base.$unit."@endguidecan\n"
+            .$base.'@endif';
     }
 
     /** The copied link, pointed at the guide. */
@@ -261,7 +267,10 @@ final class MenuItem
             "request()->routeIs('guide.*')",
             $anchor,
         );
-        $anchor = (string) preg_replace('/\s+id="[^"]*"/', '', $anchor);
+        $anchor = (string) preg_replace('/\s+(?:id|data-tour|data-intro|data-step)="[^"]*"/', '', $anchor);
+        $anchor = (string) preg_replace('/\s+aria-current="page"/', '', $anchor);
+        // Tooltips (collapsed sidebars show only these) name the guide too
+        $anchor = (string) preg_replace('/(\s(?:title|aria-label|data-bs-title|data-bs-original-title|data-tooltip|data-tippy-content)=")[^"]*"/', '$1Guide"', $anchor);
         $anchor = (string) preg_replace(
             ['/\bbi bi-[\w-]+/', '/\b(fa-solid|fa-regular|fa-light|fa-thin|fa-duotone|fas|far|fal|fa)(\s+)fa-[\w-]+/', '/\bbx bx-[\w-]+/', '/\bti ti-[\w-]+/'],
             ['bi bi-book', '$1$2fa-book', 'bx bx-book', 'ti ti-book'],

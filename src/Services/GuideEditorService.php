@@ -5,6 +5,7 @@ namespace Cheezious\Guide\Services;
 use Cheezious\Guide\Models\GuideChapter;
 use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Models\GuidePageRevision;
+use Cheezious\Guide\Support\Access;
 use Cheezious\Guide\Support\ActivityLog;
 use Cheezious\Guide\Support\Permissions;
 use Illuminate\Contracts\Auth\Authenticatable as User;
@@ -296,7 +297,7 @@ class GuideEditorService
 
     private function who(User $user): string
     {
-        return (string) ($user->name ?? $user->username ?? 'Someone');
+        return Access::nameOf($user);
     }
 
     private function uniqueSlug(string $text, callable $taken): string

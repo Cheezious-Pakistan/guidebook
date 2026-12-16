@@ -10,7 +10,7 @@
 @section('guide-shell')
     <div class="gm gs" data-gs
          data-status="{{ session('guide_status') }}"
-         data-error="{{ session('guide_error') ?? ($errors->any() ? 'Some settings need a look. See the notes in red.' : '') }}">
+         data-error="{{ session('guide_error') ?? ($errors->getBag('guide')->any() ? 'Some settings need a look. See the notes in red.' : '') }}">
         <header class="gm-head">
             <div>
                 <h1 class="gm-title">Guide settings</h1>
@@ -423,7 +423,7 @@
                             </label>
                             <div class="gs-mode-panel" data-gs-panel="disk">
                                 <label class="g-label" for="storage-disk">Disk</label>
-                                <select id="storage-disk" name="storage[disk]" class="g-select">
+                                <select data-no-select2 data-select2-ignore id="storage-disk" name="storage[disk]" class="g-select">
                                     @foreach ($storage['disks'] as $disk)
                                         <option value="{{ $disk }}" @selected(old('storage.disk', config('guide.storage.disk') ?: $storage['appDisk']) === $disk)>{{ $disk }}</option>
                                     @endforeach
@@ -498,6 +498,9 @@
                             <div class="g-field">
                                 <label class="g-label" for="max-mb">Largest picture</label>
                                 <div class="gs-unit"><input type="number" id="max-mb" name="media[max_mb]" class="g-input" min="1" max="20" value="{{ old('media.max_mb', (int) round(config('guide.media.max_kb') / 1024)) }}"><span>MB</span></div>
+                                @if (\Cheezious\Guide\Services\GuideMediaService::cappedByServer())
+                                    <p class="g-help">This server takes files up to {{ \Cheezious\Guide\Http\Requests\GuideMediaRequest::size(\Cheezious\Guide\Services\GuideMediaService::maxKb()) }} (PHP upload_max_filesize and post_max_size), so that is the real limit.</p>
+                                @endif
                                 @include('guide::manage.settings.changed', ['key' => 'media.max_kb'])
                                 @include('guide::manage.settings.error', ['key' => 'media.max_mb'])
                             </div>

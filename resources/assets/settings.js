@@ -1,5 +1,5 @@
 // Guide settings: section list, live colour preview with readability, storage choices and test, layout rules, screens list.
-import { toast } from './ui.js';
+import { toast, fitLayout } from './ui.js';
 
 const page = document.querySelector('[data-gs]');
 
@@ -295,7 +295,26 @@ function screens() {
     recount();
 }
 
+/*
+ * "Use that" buttons send name=reset. Apps that stop double submits disable the clicked
+ * button, and a disabled button is not sent, so the reset would save instead: copy it.
+ */
+function resetButtons() {
+    page.addEventListener('submit', (event) => {
+        const form = event.target;
+        let field = form.querySelector('input[data-gs-reset]');
+        if (!field) {
+            field = Object.assign(document.createElement('input'), { type: 'hidden', name: 'reset' });
+            field.dataset.gsReset = '';
+            form.append(field);
+        }
+        field.value = event.submitter?.name === 'reset' ? event.submitter.value : '';
+        field.disabled = field.value === '';
+    }, true);
+}
+
 if (page) {
+    resetButtons();
     if (page.dataset.status) toast(page.dataset.status, 'success');
     if (page.dataset.error) toast(page.dataset.error, 'error');
 
@@ -308,3 +327,5 @@ if (page) {
     screens();
     markInvalidFields();
 }
+
+fitLayout(document.querySelector('.guide-root'));

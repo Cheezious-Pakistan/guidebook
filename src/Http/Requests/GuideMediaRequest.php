@@ -2,6 +2,7 @@
 
 namespace Cheezious\Guide\Http\Requests;
 
+use Cheezious\Guide\Services\GuideMediaService;
 use Illuminate\Foundation\Http\FormRequest;
 
 class GuideMediaRequest extends FormRequest
@@ -18,7 +19,7 @@ class GuideMediaRequest extends FormRequest
                 'required',
                 'file',
                 'mimes:'.implode(',', config('guide.media.mimes')),
-                'max:'.config('guide.media.max_kb'),
+                'max:'.GuideMediaService::maxKb(),
             ],
         ];
     }
@@ -28,7 +29,14 @@ class GuideMediaRequest extends FormRequest
         return [
             'file.required' => 'Choose a picture to add.',
             'file.mimes' => 'Choose a picture: PNG, JPG, WEBP or GIF.',
-            'file.max' => 'The picture is too big. Use one under '.round(config('guide.media.max_kb') / 1024).' MB.',
+            'file.max' => $tooBig = 'The picture is too big. Use one under '.self::size(GuideMediaService::maxKb()).'.',
+            // PHP turned the file away before Laravel saw it (upload_max_filesize)
+            'file.uploaded' => $tooBig,
         ];
+    }
+
+    public static function size(int $kb): string
+    {
+        return $kb >= 1024 ? round($kb / 1024, 1).' MB' : $kb.' KB';
     }
 }

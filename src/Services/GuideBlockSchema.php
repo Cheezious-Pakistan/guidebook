@@ -202,8 +202,10 @@ class GuideBlockSchema
             $this->fail($field, 'Choose who can see this from the list.');
         }
 
-        $this->permissions ??= Permission::query()->pluck('name')->flip()->map(fn () => true)->all();
-        $this->roles ??= Role::query()->pluck('id')->flip()->map(fn () => true)->all();
+        $permission = config('permission.models.permission', Permission::class);
+        $role = config('permission.models.role', Role::class);
+        $this->permissions ??= $permission::query()->pluck('name')->flip()->map(fn () => true)->all();
+        $this->roles ??= $role::query()->pluck('id')->flip()->map(fn () => true)->all();
         $names = array_values(array_unique(array_filter($names, 'is_string')));
 
         foreach ($names as $name) {

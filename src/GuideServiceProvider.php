@@ -7,9 +7,12 @@ use Cheezious\Guide\Console\InstallCommand;
 use Cheezious\Guide\Console\PruneGuideMedia;
 use Cheezious\Guide\Http\Middleware\AddGuideHelpButton;
 use Cheezious\Guide\Http\Middleware\AddGuideLinkToLogin;
+use Cheezious\Guide\Http\Middleware\ApplyGuideSettings;
+use Cheezious\Guide\Http\Middleware\EnsureGuideWriter;
 use Cheezious\Guide\Install\AppScan;
 use Cheezious\Guide\Support\Access;
 use Cheezious\Guide\Support\ActivityLog;
+use Cheezious\Guide\Support\Installed;
 use Cheezious\Guide\Support\Layout;
 use Cheezious\Guide\Support\PermissionGuard;
 use Cheezious\Guide\Support\Permissions;
@@ -21,7 +24,10 @@ use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Database\Events\MigrationEnded;
+use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -67,14 +73,19 @@ class GuideServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // What tables and columns exist is remembered per app, and never across a migration
+        Installed::forget();
+        Event::listen([MigrationsStarted::class, MigrationEnded::class], fn () => Installed::forget());
+
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'guide');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
 
         $this->publishes([__DIR__.'/../config/guide.php' => config_path('guide.php')], 'guide-config');
 
-        // @guidecan('update_guide', ...): admins always pass, like everywhere in the guide
-        Blade::if('guidecan', fn (string ...$permissions) => $this->app->make(Access::class)->allows(auth()->user(), ...$permissions));
+        // @guidecan('update_guide', ...): admins always pass, like everywhere in the guide.
+        // @guidecan('view_guide') shows readers the menu item once a page is published.
+        Blade::if('guidecan', fn (string ...$permissions) => $this->app->make(Access::class)->allowsInMenu(auth()->user(), ...$permissions));
 
         // Every guide view knows its layout and who is reading
         View::composer('guide::*', function ($view) {
@@ -94,6 +105,12 @@ class GuideServiceProvider extends ServiceProvider
         $kernel->appendMiddlewareToGroup('web', AddGuideLinkToLogin::class);
         $kernel->appendMiddlewareToGroup('web', AddGuideHelpButton::class);
 
+        // Before route model binding: a missing chapter must not answer differently from a forbidden one
+        if (method_exists($kernel, 'addToMiddlewarePriorityBefore')) {
+            $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, ApplyGuideSettings::class);
+            $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, EnsureGuideWriter::class);
+        }
+
         if ($this->app->runningInConsole()) {
             $this->commands([InstallCommand::class, DoctorCommand::class, PruneGuideMedia::class]);
 
@@ -101,13 +118,9 @@ class GuideServiceProvider extends ServiceProvider
             Event::listen(CommandStarting::class, [PermissionGuard::class, 'starting']);
             Event::listen(CommandFinished::class, [PermissionGuard::class, 'finished']);
 
-            $this->callAfterResolving(Schedule::class, function (Schedule $schedule) {
-                $this->app->make(Settings::class)->apply();
-
-                if (config('guide.prune_media', true)) {
-                    $schedule->command('guide:prune-media')->daily();
-                }
-            });
+            // Always scheduled; the command checks the setting when it runs. Reading settings
+            // here would touch the database on every artisan command, including config:cache.
+            $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('guide:prune-media --scheduled')->daily());
         }
     }
 }

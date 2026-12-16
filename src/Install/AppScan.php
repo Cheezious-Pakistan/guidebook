@@ -250,7 +250,8 @@ final class AppScan
 
         foreach (glob($this->base.'/database/seeders/*.php') ?: [] as $file) {
             $text = (string) file_get_contents($file);
-            preg_match_all('/\b(?:Module|Permission)::whereNotIn\((?:(?!;\s*\n).){0,300}?->(?:delete|forceDelete|each)\(/s', $text, $m, PREG_OFFSET_CAPTURE);
+            // Deletes what it does not list, empties the tables, or sets a role to a fixed list
+            preg_match_all('/\b(?:Module|Permission)::whereNotIn\((?:(?!;\s*\n).){0,300}?->(?:delete|forceDelete|each)\(|\b(?:Module|Permission)::(?:query\(\)->)?(?:truncate|delete)\(|DB::table\(\s*[\'"](?:modules|permissions|role_has_permissions)[\'"]\s*\)->(?:truncate|delete)\(|->syncPermissions\(\s*\[/s', $text, $m, PREG_OFFSET_CAPTURE);
 
             foreach ($m[0] as [, $offset]) {
                 $risks[] = $this->relative($file).':'.(substr_count(substr($text, 0, $offset), "\n") + 1);

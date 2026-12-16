@@ -70,12 +70,12 @@ class SettingsTest extends TestCase
         $this->actingAs($admin)->put(route('guide.settings.update', 'appearance'), [
             'theme' => ['accent' => 'red;}body{', 'ink' => '#111111', 'muted' => '#6B7280', 'paper' => '#FFFFFF', 'surface' => '#FFFFFF', 'line' => '#E5E7EB', 'mark' => '#C7901E', 'danger' => '#A8382C', 'radius' => 8, 'font' => 'Evil"}', 'font_url' => 'http://insecure.test/f.css'],
             'brand' => ['logo' => 'javascript:alert(1)'],
-        ])->assertRedirect(route('guide.settings').'#appearance')->assertSessionHasErrors(['theme.accent', 'theme.font', 'theme.font_url', 'brand.logo']);
+        ])->assertRedirect(route('guide.settings').'#appearance')->assertSessionHasErrorsIn('guide', ['theme.accent', 'theme.font', 'theme.font_url', 'brand.logo']);
 
         $this->put(route('guide.settings.update', 'storage'), ['storage' => ['mode' => 'disk', 'disk' => 'nope'], 'media' => ['max_mb' => 8, 'max_side' => 6000]])
-            ->assertSessionHasErrors('storage.disk');
+            ->assertSessionHasErrorsIn('guide', 'storage.disk');
         $this->put(route('guide.settings.update', 'screens'), ['screens' => [['route' => 'logout', 'on' => '1', 'label' => 'Out']]])
-            ->assertSessionHasErrors('screens.0.route');
+            ->assertSessionHasErrorsIn('guide', 'screens.0.route');
         $this->put(route('guide.settings.update', 'nowhere'))->assertNotFound();
         $this->assertSame(0, GuideSetting::count());
     }
@@ -84,7 +84,9 @@ class SettingsTest extends TestCase
     {
         $chapter = GuideChapter::create(['title' => 'Help', 'slug' => 'help', 'is_active' => true]);
         GuidePage::create(['guide_chapter_id' => $chapter->id, 'title' => 'Log in', 'slug' => 'log-in', 'blocks' => [], 'status' => GuidePage::STATUS_PUBLISHED, 'published_at' => now(), 'is_public' => true]);
-        Route::middleware('web')->get('/home', fn () => '<html><head></head><body><main>Home</main></body></html>')->name('home');
+        Route::middleware(['web', 'auth'])->get('/home', fn () => '<html><head></head><body><main>Home</main></body></html>')->name('home');
+        Route::middleware(['web', 'auth'])->get('/player', fn () => '<html><head></head><body>Player</body></html>')->name('player');
+        Route::middleware('web')->get('/board', fn () => '<html><head></head><body>Board</body></html>')->name('board');
         $admin = $this->superAdmin();
         $reader = $this->userWithPermissions(['view_guide']);
 
@@ -95,7 +97,11 @@ class SettingsTest extends TestCase
             'help_button' => ['enabled' => '1', 'text' => 'Need help', 'position' => 'bottom-left'],
         ])->assertSessionHas('guide_status');
 
+        config(['guide.help_button.except' => ['player']]);
         $this->actingAs($reader)->get('/home')->assertSee('g-help-button is-bottom-left', false)->assertSee('Need help')->assertSee('app-pages.css', false);
+        $this->actingAs($reader)->get('/player')->assertDontSee('data-guide-help', false);
+        $this->actingAs($reader)->get('/board')->assertDontSee('data-guide-help', false);
+        $this->actingAs($reader)->get('/home', ['X-Livewire' => 'true'])->assertDontSee('data-guide-help', false);
         $this->actingAs($this->plainUser())->get('/home')->assertDontSee('data-guide-help', false);
         $this->actingAs($reader)->get(route('guide.index'))->assertDontSee('data-guide-help', false);
 
@@ -113,7 +119,7 @@ class SettingsTest extends TestCase
 
         $this->actingAs($admin)->put(route('guide.settings.update', 'access'), [
             'roles' => [$staff->id => [], $editors->id => ['view_guide', 'update_guide', 'not_a_guide_permission']],
-        ])->assertSessionHasErrors('roles.'.$editors->id.'.2');
+        ])->assertSessionHasErrorsIn('guide', 'roles.'.$editors->id.'.2');
 
         $this->put(route('guide.settings.update', 'access'), [
             'roles' => [$editors->id => ['view_guide', 'update_guide']],
@@ -127,9 +133,9 @@ class SettingsTest extends TestCase
         $this->assertStringContainsString('permissions of Staff', DB::table('activity_logs')->latest('id')->value('message'));
 
         $this->put(route('guide.settings.update', 'access'), ['rules' => [['by' => 'role', 'value' => 'Nobody', 'view' => 'layouts.admin']]])
-            ->assertSessionHasErrors('rules.0.value');
+            ->assertSessionHasErrorsIn('guide', 'rules.0.value');
         $this->put(route('guide.settings.update', 'access'), ['rules' => [['by' => 'role', 'value' => 'Staff', 'view' => 'layouts.secret']]])
-            ->assertSessionHasErrors('rules.0.view');
+            ->assertSessionHasErrorsIn('guide', 'rules.0.view');
     }
 
     public function test_a_separate_bucket_keeps_its_keys_encrypted_and_pictures_follow_their_disk(): void
@@ -144,7 +150,7 @@ class SettingsTest extends TestCase
         $this->put(route('guide.settings.update', 'storage'), [
             'storage' => ['mode' => 'custom', 'custom' => ['endpoint' => 'http://127.0.0.1:1', 'region' => 'us-east-1', 'bucket' => 'guide-pics', 'key' => 'AKIATEST', 'secret' => 'super-secret-value', 'path_style' => '1']],
             'media' => ['max_mb' => 8, 'max_side' => 6000],
-        ])->assertSessionHasErrors('storage');
+        ])->assertSessionHasErrorsIn('guide', 'storage');
         $this->assertSame(0, GuideSetting::count());
 
         // A disk the app has
@@ -164,7 +170,10 @@ class SettingsTest extends TestCase
         $this->assertTrue($row->encrypted);
         $this->assertStringNotContainsString('super-secret-value', $row->value);
         $this->get(route('guide.settings'))->assertOk()->assertDontSee('super-secret-value')->assertDontSee('AKIATEST')->assertSee('Saved. Leave empty to keep it.');
-        $this->assertSame('super-secret-value', config('filesystems.disks.'.Settings::CUSTOM_DISK.'.secret'));
+        // Never in the config, so a cached config file can never hold it
+        $this->assertNull(config('filesystems.disks.'.Settings::CUSTOM_DISK));
+        $this->assertStringNotContainsString('super-secret-value', json_encode(config()->all()));
+        $this->assertSame('super-secret-value', app(Settings::class)->customDisk()['secret']);
     }
 
     public function test_the_storage_test_reports_without_saving(): void

@@ -16,6 +16,5 @@ class GuideSetting extends Model
 
     protected $casts = [
         'encrypted' => 'boolean',
-        'updated_by' => 'integer',
     ];
 }

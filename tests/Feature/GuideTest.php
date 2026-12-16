@@ -111,6 +111,10 @@ class GuideTest extends TestCase
                 ['type' => 'text', 'text' => '<img src=x onerror=alert(1)>'],
                 ['type' => 'text', 'text' => 'bad link', 'marks' => [['type' => 'link', 'attrs' => ['href' => 'javascript:alert(1)']]]],
                 ['type' => 'text', 'text' => 'good link', 'marks' => [['type' => 'link', 'attrs' => ['href' => 'https://cheezious.com']]]],
+                // Browsers open these as another site
+                ['type' => 'text', 'text' => 'slash link', 'marks' => [['type' => 'link', 'attrs' => ['href' => '/\\evil.example']]]],
+                ['type' => 'text', 'text' => 'tab link', 'marks' => [['type' => 'link', 'attrs' => ['href' => "/\t/evil.example"]]]],
+                ['type' => 'text', 'text' => 'inside link', 'marks' => [['type' => 'link', 'attrs' => ['href' => '/files?folder=2']]]],
             ]]]]],
         ]]]);
 
@@ -120,6 +124,8 @@ class GuideTest extends TestCase
             ->assertDontSee('<script>alert(1)</script>', false)
             ->assertDontSee('<img src=x', false)
             ->assertDontSee('javascript:', false)
+            ->assertDontSee('evil.example', false)
+            ->assertSee('href="/files?folder=2"', false)
             ->assertSee('href="https://cheezious.com"', false);
     }
 

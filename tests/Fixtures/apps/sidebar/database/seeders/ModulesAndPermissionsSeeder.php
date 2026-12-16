@@ -13,4 +13,10 @@ class ModulesAndPermissionsSeeder
     {
         $role->syncPermissions(Permission::whereNotIn('name', ['delete_user'])->get());
     }
+
+    private function grantRoles($superAdmin, $agent): void
+    {
+        $superAdmin->syncPermissions(Permission::all());
+        $agent->syncPermissions(['view_user']);
+    }
 }

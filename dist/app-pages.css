@@ -9,12 +9,18 @@
     position: fixed;
     top: 16px;
     right: 20px;
-    z-index: 1040;
+    z-index: 990;
     margin: 0;
 }
 
 .g-login-link.is-bottom {
-    margin: 24px 0;
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    z-index: 990;
+    margin: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
 }
 
 .g-login-link-a {
@@ -23,10 +29,11 @@
     text-underline-offset: 3px;
 }
 
+/* Below the app's dropdowns, sticky bars, offcanvas menus and modals (Bootstrap 1000+), above page content */
 .g-help-button {
     position: fixed;
-    bottom: 20px;
-    z-index: 1040;
+    bottom: var(--guide-help-bottom, 20px);
+    z-index: 990;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -45,11 +52,11 @@
 }
 
 .g-help-button.is-bottom-right {
-    right: 20px;
+    right: var(--guide-help-side, 20px);
 }
 
 .g-help-button.is-bottom-left {
-    left: 20px;
+    left: var(--guide-help-side, 20px);
 }
 
 .g-help-button:hover {
@@ -71,17 +78,17 @@
 
 @media (max-width: 575.98px) {
     .g-help-button {
-        bottom: 14px;
+        bottom: calc(var(--guide-help-bottom, 20px) * .7);
         min-height: 44px;
         padding: 10px 14px;
     }
 
     .g-help-button.is-bottom-right {
-        right: 14px;
+        right: calc(var(--guide-help-side, 20px) * .7);
     }
 
     .g-help-button.is-bottom-left {
-        left: 14px;
+        left: calc(var(--guide-help-side, 20px) * .7);
     }
 
     .g-help-button span {

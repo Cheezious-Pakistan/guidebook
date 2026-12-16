@@ -36,8 +36,9 @@ class ActivityLog
             'action' => $action,
             'model' => class_basename($subject),
             'model_id' => $subject->getKey(),
-            'label' => $subject->getAttribute('title'),
-            'message' => $message,
+            // Most apps keep these in string(255) columns
+            'label' => mb_substr((string) ($subject->getAttribute('title') ?? ('Guide '.str_replace('_', ' ', (string) $subject->getAttribute('key')))), 0, 255),
+            'message' => mb_substr($message, 0, 255),
             'entity_type' => class_basename($subject),
             'entity_id' => $subject->getKey(),
             'old_data' => $oldData ? json_encode($oldData) : null,
@@ -49,8 +50,11 @@ class ActivityLog
             'updated_at' => now(),
         ];
 
+        $row = Columns::complete($table, array_intersect_key(array_filter($candidates, fn ($value) => $value !== null), array_flip($this->columns($table))));
+
         try {
-            DB::table($table)->insert(array_intersect_key($candidates, array_flip($this->columns($table))));
+            // A savepoint inside the caller's transaction: on PostgreSQL a failed insert would abort all of it
+            DB::transaction(fn () => DB::table($table)->insert($row));
         } catch (Throwable $e) {
             report($e);
         }

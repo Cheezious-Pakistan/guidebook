@@ -13,10 +13,11 @@ The guide brings its own screens, styles and scripts. The app does not run npm, 
 
 ## Requirements
 
-- PHP 8.2 or newer (8.3 for Laravel 13)
+- PHP 8.2 or newer (8.3 for Laravel 13 and for spatie/laravel-permission 7 or 8)
 - Laravel 12 or 13
-- spatie/laravel-permission 6
-- A filesystem disk for pictures (the app's default disk is used unless another is set)
+- spatie/laravel-permission 6, 7 or 8 (teams are not supported: the guide is one for the whole app)
+- PostgreSQL, MySQL 8 or SQLite. Users may be keyed by integer, UUID or ULID, and may live on another connection
+- A private filesystem disk for pictures (the app's default disk is used unless another is set)
 
 ## Install
 
@@ -45,9 +46,9 @@ php artisan guide:install
 Then it:
 
 1. Writes `config/guide.php`: the package config with what was found filled in, a note next to each value saying where it came from, and a summary at the top. An existing file is kept unless you agree to replace it (or pass `--force`).
-2. Creates the guide tables and permissions if they are not there yet. The permissions are `view_guide`, `create_guide`, `update_guide`, `delete_guide` and `change_guide_status`. When the app keeps permissions in a `modules` table, they get their own "Guide Management" module so the Roles screen shows them together.
+2. Creates the guide tables and permissions if they are not there yet. The permissions are `view_guide`, `create_guide`, `update_guide`, `delete_guide` and `change_guide_status`. When the app keeps permissions in a `modules` table, they get their own "Guide Management" module so the Roles screen shows them together. Where modules form a tree (a `parent_id` column, permissions on child modules), the module goes under a "Guide" parent (`access.module.parent`), and any other required columns of the app's tables are filled in.
 3. Lets every role read the guide when no role can yet.
-4. Shows a Guide menu item, a copy of the last item of the app's menu with the guide's address, a book icon and `@guidecan('view_guide')` around it, and adds it where the menu ends once you agree.
+4. Shows a Guide menu item, a copy of the last item of the app's menu with the guide's address, a book icon and `@guidecan('view_guide')` around it, and adds it where the menu ends once you agree. The item sits inside `@if (Route::has('guide.index'))`, so the layout keeps working if the package is removed. People who can only read see it once a page is published.
 
 Options: `--dry-run` shows everything and changes nothing, `--yes` accepts every suggestion, `--no-menu` leaves the menu alone, `--force` replaces an existing `config/guide.php`.
 
@@ -59,11 +60,11 @@ Plain `php artisan migrate` also works: it creates the tables and permissions an
 php artisan guide:doctor
 ```
 
-Checks the tables, permissions, who can read, how admins are recognised, the layout, the guide's styles and scripts, picture storage (it saves, reads and deletes a test file; skip with `--no-storage-test`), the menu link, public pages, "Go to" screens, permission seeders, the activity log and picture cleanup. Each problem comes with its fix. It exits with an error when something stops the guide from working, so it can run in a deploy. `--json` prints the checks for other tools.
+Checks the tables, permissions, who can read, how admins are recognised, the layout, the guide's styles and scripts, picture storage (it saves, reads and deletes a test file; skip with `--no-storage-test`; a disk that makes files public is flagged), PHP's upload limits, the menu link, public pages, "Go to" screens, the app checks the guide follows, app pages that clash with the guide's address, permission seeders, the activity log and picture cleanup. Each problem comes with its fix. It exits with an error when something stops the guide from working, so it can run in a deploy. `--json` prints the checks for other tools.
 
 ### Seeders that delete permissions
 
-Some permission seeders delete every module or permission they do not list, which would remove the guide's on every deploy. The guide notes who holds each of its permissions before `migrate` and `db:seed`, and afterwards creates any that are missing and gives them back. Turn this off with `access.self_heal`.
+Some permission seeders delete every module or permission they do not list, or set a role to a fixed list, which would remove the guide's on every deploy. The guide notes who holds each of its permissions before `migrate` and `db:seed` (the outermost one, when a seeder calls another command), and afterwards, even when the command failed half way, creates any that are missing and gives them back. Roles the command created can read under `access.readers_on_install`. After `migrate:fresh` and `migrate:refresh` only roles get theirs back, by name: user ids may belong to other people by then. Turn this off with `access.self_heal`.
 
 ## Who can do what
 
@@ -80,7 +81,13 @@ Admins are found automatically (`access.admin = auto`), in this order:
 2. Roles with an `is_admin` column set.
 3. Roles named in `access.admin_roles` (default `Super Admin`).
 
-`access.admin` can also be a callable that receives the user.
+Or set `access.admin` to `method` (`User::isAdmin()` only), `flag:is_system` (roles with that column set), `roles` (the names in `access.admin_roles` only) or `App\Support\GuideAdmins@check` (the app's own rule, given the user). Use a string rather than a closure: closures do not survive `php artisan config:cache`.
+
+`access.readers = members` lets every logged-in user read, without `view_guide`. `access.check` (`Class@method`, given the user and the permission) adds the app's own condition; returning `false` denies it. Staff who sign in on another guard set `access.guard`.
+
+### The app's own checks
+
+Logged-in guide users pass the checks the app puts on its screens, such as "change your password first". `app_gates = auto` copies the middleware the app's home route (`app_home`, default `dashboard`) runs beyond the guide's own; signing in, permissions and rate limits are never copied, and visitors on public pages are not asked. Set `app_gates` to a list of middleware names instead, or `[]` for none.
 
 Use `@guidecan('create_guide')` in Blade to check a guide permission the same way the guide does (admins always pass).
 
@@ -110,14 +117,14 @@ All options live in `config/guide.php`, each with a short explanation. The main 
 | Option | What it does |
 |---|---|
 | `path` | Address of the guide (`GUIDE_PATH`, default `guide`) |
-| `layout.view`, `layout.section`, `layout.title_section` | The app layout the guide is shown inside and the sections it fills |
+| `layout.view`, `layout.section`, `layout.title_section` | The app layout the guide is shown inside and the sections it fills. A layout that prints `{{ $slot }}` (a Breeze-style component layout) works too; a layout that does not exist gives the guide's own simple layout |
 | `layout.rules` | Another layout for some readers, by role or permission |
 | `layout.offset_top`, `layout.gutter` | Height of the app's sticky top bar and the padding around its content |
 | `brand` | Name and logo shown to visitors |
 | `theme` | Colours, corners and font. Only `accent` is needed; readable text colours are worked out from it |
 | `screens` | Routes the "Go to" buttons may open (route name to label) |
 | `storage.disk`, `storage.path` | Where pictures are kept (`GUIDE_DISK`) |
-| `media` | Largest picture size and allowed types |
+| `media` | Largest picture size and allowed types. PHP's `upload_max_filesize` and `post_max_size` cap it, and the editor says so |
 | `revisions_kept` | Published versions kept per page (`GUIDE_REVISIONS_KEPT`, default 20) |
 | `prune_media`, `prune_after_days` | Daily cleanup of pictures no page uses, once they are this many days old (default 1) |
 | `help_button` | A Help button on every screen for people who can read the guide (off by default) |
@@ -160,6 +167,10 @@ docker build --secret id=composer_auth,src=auth.json .
 ```
 
 `auth.json` holds `{"github-oauth": {"github.com": "<token>"}}`. In GitHub Actions, write it from an organization secret before the build and delete it after.
+
+The official `composer:2` image keeps Composer's home in `/tmp`, so mount the secret at `/tmp/auth.json` there, or put `auth.json` in the project directory for that step only. Composer also reads the `COMPOSER_AUTH` environment variable (the same JSON), which suits CI steps that run Composer outside Docker.
+
+Some Dockerfiles delete `*.txt` or other files from `vendor/`; the guide only needs the files in its `dist/` manifest, and the doctor names any that are missing.
 
 ## Working on the package
 

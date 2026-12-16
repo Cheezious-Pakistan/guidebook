@@ -3,6 +3,7 @@
 namespace Cheezious\Guide\Services;
 
 use Cheezious\Guide\Support\Access;
+use Cheezious\Guide\Support\Permissions;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -41,17 +42,18 @@ final class GuideReader
 
         $permissions = method_exists($user, 'getAllPermissions') ? $user->getAllPermissions()->pluck('name')->all() : [];
         $roleIds = method_exists($user, 'roles') ? $user->roles->pluck('id')->all() : [];
-        $isAdmin = app(Access::class)->isAdmin($user);
+        $access = app(Access::class);
 
-        return new self($isAdmin, false, $isAdmin || in_array('view_guide', $permissions, true), $permissions, $roleIds);
+        return new self($access->isAdmin($user), false, $access->allows($user, Permissions::READ), $permissions, $roleIds);
     }
 
     public static function forRole(Model $role): self
     {
         $permissions = $role->permissions()->pluck('name')->all();
         $isAdmin = app(Access::class)->roleIsAdmin($role);
+        $reads = $isAdmin || config('guide.access.readers', 'permission') === 'members' || in_array(Permissions::READ, $permissions, true);
 
-        return new self($isAdmin, false, $isAdmin || in_array('view_guide', $permissions, true), $permissions, [$role->id]);
+        return new self($isAdmin, false, $reads, $permissions, [$role->id]);
     }
 
     public static function guest(): self

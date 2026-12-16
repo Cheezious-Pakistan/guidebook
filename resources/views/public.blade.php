@@ -1,4 +1,4 @@
-{{-- The guide for visitors who are not logged in: public pages only, no app menu. --}}
+{{-- The guide's own layout: for visitors who are not logged in, and for apps whose layout the guide cannot find. --}}
 @inject('guideTheme', 'Cheezious\Guide\Support\Theme')
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -8,9 +8,10 @@
     @if (config('guide.public.noindex', true))
         <meta name="robots" content="noindex, nofollow">
     @endif
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ config('guide.brand.name') }}@hasSection('title') - @yield('title')@endif</title>
     @if ($guideTheme->fontUrl())
-        <link rel="stylesheet" href="{{ $guideTheme->fontUrl() }}">
+        <link rel="stylesheet" href="{{ $guideTheme->fontUrl() }}"{!! \Cheezious\Guide\Support\Assets::nonce() !!}>
     @endif
 </head>
 <body class="guide-public">
@@ -23,9 +24,13 @@
             @endif
             <span class="guide-public-name">{{ config('guide.brand.name') }} guide</span>
         </a>
-        @if (\Illuminate\Support\Facades\Route::has('login'))
+        @auth
+            @if (\Illuminate\Support\Facades\Route::has($guideHome = (string) config('guide.app_home', 'dashboard')))
+                <a class="guide-public-login" href="{{ route($guideHome) }}"><x-guide::icon name="arrow-left" /> Back to {{ config('guide.brand.name') }}</a>
+            @endif
+        @elseif (\Illuminate\Support\Facades\Route::has('login'))
             <a class="guide-public-login" href="{{ route('login') }}"><x-guide::icon name="box-arrow-in-right" /> Log in</a>
-        @endif
+        @endauth
     </header>
 
     <main class="guide-public-main">

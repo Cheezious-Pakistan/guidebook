@@ -1,11 +1,10 @@
 {
-  "LICENSES.txt": "e8fbbb9264f4",
-  "app-pages.css": "bf63e0a90fee",
-  "editor.css": "00046718c020",
-  "editor.js": "34e41a5a2a63",
-  "guide.css": "c4d2aec1ea87",
-  "icons.svg": "d656b4770711",
-  "manager.js": "47d3c45d9323",
-  "reader.js": "e792a7455593",
-  "settings.js": "56cf3f205fc8"
+  "app-pages.css": "4f0bbe715df4",
+  "editor.css": "31b44152e4b8",
+  "editor.js": "13fbf5bd12f9",
+  "guide.css": "6df8c28136d7",
+  "icons.svg": "043f20ee3ee2",
+  "manager.js": "c336c3d9eb14",
+  "reader.js": "3eb946791f85",
+  "settings.js": "64705c5cff2c"
 }

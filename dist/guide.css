@@ -29,25 +29,43 @@
     box-sizing: border-box;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(button, input, select, textarea) {
+/*
+ * One class of specificity (.guide-root), so these win over an app's element rules
+ * (Bootstrap's reboot, a global "* { margin: 0 }") and lose to the package's own classes,
+ * which come later in the file.
+ */
+.guide-root :where(button, input, select, textarea) {
     font: inherit;
     color: inherit;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(h1, h2, h3, h4, p, ol, ul, figure) {
+.guide-root :where(h1, h2, h3, h4, p, ol, ul, figure) {
     margin-top: 0;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) button {
+.guide-root :where(button) {
     cursor: pointer;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(a) {
+.guide-root :where(a) {
     color: var(--guide-accent-text);
     text-underline-offset: 3px;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :focus-visible {
+.guide-root :where(a:hover) {
+    color: var(--guide-accent-strong);
+}
+
+.guide-root :where(img, svg) {
+    vertical-align: middle;
+}
+
+/* The browser centres a modal dialog with margin: auto; an app reset to 0 pins it top left */
+.guide-root :where(dialog) {
+    margin: auto;
+}
+
+.guide-root :focus-visible {
     outline: none;
     box-shadow: var(--guide-focus);
 }
@@ -425,8 +443,6 @@
 /* Shared by the reader and the page editor, which shows blocks the way readers see them */
 .guide,
 .ge {
-    --guide-gutter: 25px;
-    --guide-top: 60px;
     --guide-ease: cubic-bezier(.2, .8, .2, 1);
     --guide-tint-rule: color-mix(in srgb, var(--guide-accent) 22%, var(--guide-surface));
     --guide-warn-bg: #F5ECDB;
@@ -437,8 +453,9 @@
 .guide {
     display: grid;
     grid-template-columns: 280px minmax(0, 1fr);
-    min-height: calc(100vh - var(--guide-top));
-    margin: calc(var(--guide-gutter) * -1);
+    min-height: calc(var(--guide-viewport, 100vh) - var(--guide-top, 60px));
+    /* Out to the edges of the app's content area (measured in ui.js fitLayout; config values until then) */
+    margin: calc(var(--guide-gutter-top, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-right, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-bottom, var(--guide-gutter, 25px)) * -1) calc(var(--guide-gutter-left, var(--guide-gutter, 25px)) * -1);
     /* The rail's rule runs the full height of the page, not just the sticky rail */
     background: linear-gradient(var(--guide-line), var(--guide-line)) 279px 0 / 1px 100% no-repeat;
 }
@@ -562,8 +579,8 @@ html:has(.guide) {
 
 .guide-rail {
     position: sticky;
-    top: var(--guide-top);
-    height: calc(100vh - var(--guide-top));
+    top: var(--guide-top, 60px);
+    height: calc(var(--guide-viewport, 100vh) - var(--guide-top, 60px));
     overflow-y: auto;
     padding: 22px 20px 40px;
     scrollbar-width: thin;
@@ -831,7 +848,7 @@ html:has(.guide) {
 .guide-h2,
 .guide-h3 {
     color: var(--guide-ink);
-    scroll-margin-top: calc(var(--guide-top) + 24px);
+    scroll-margin-top: calc(var(--guide-top, 60px) + 24px);
     text-wrap: balance;
 }
 
@@ -1629,7 +1646,7 @@ figure.guide-shot {
         display: flex;
         flex-direction: column;
         position: sticky;
-        top: calc(var(--guide-top) + 34px);
+        top: calc(var(--guide-top, 60px) + 34px);
         align-self: start;
         margin-top: 64px;
     }
@@ -1872,6 +1889,7 @@ figure.guide-shot {
 
 /* -- Smaller screens: contents become a drawer -- */
 
+/* fit: phone narrow */
 @media (max-width: 991.98px) {
     .guide {
         grid-template-columns: minmax(0, 1fr);
@@ -1958,11 +1976,111 @@ figure.guide-shot {
     }
 }
 
-@media (max-width: 575.98px) {
-    .guide {
-        margin: -16px -12px;
+/* The same, when the guide itself is phone or narrow sized */
+.guide-root[data-guide-size="phone"] .guide,
+.guide-root[data-guide-size="narrow"] .guide {
+        grid-template-columns: minmax(0, 1fr);
+        background: none;
     }
 
+.guide-root[data-guide-size="phone"] .guide-rail,
+.guide-root[data-guide-size="narrow"] .guide-rail {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1050;
+        width: min(320px, 86vw);
+        height: 100dvh;
+        background: var(--guide-paper);
+        border-right: 1px solid var(--guide-line);
+        box-shadow: 0 12px 32px color-mix(in srgb, var(--guide-ink) 18%, transparent);
+        transform: translateX(-105%);
+        visibility: hidden;
+        transition: transform .24s var(--guide-ease), visibility 0s linear .24s;
+    }
+
+.guide-root[data-guide-size="phone"] .guide.is-open .guide-rail,
+.guide-root[data-guide-size="narrow"] .guide.is-open .guide-rail {
+        transform: none;
+        visibility: visible;
+        transition: transform .24s var(--guide-ease), visibility 0s;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-rail-head,
+.guide-root[data-guide-size="narrow"] .guide-rail-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-rail-title,
+.guide-root[data-guide-size="narrow"] .guide-rail-title {
+        font-weight: 700;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-rail-close,
+.guide-root[data-guide-size="narrow"] .guide-rail-close {
+        display: grid;
+        place-items: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        background: var(--guide-surface);
+        border: 1px solid var(--guide-line);
+        border-radius: var(--guide-radius);
+        color: var(--guide-ink);
+    }
+
+.guide-root[data-guide-size="phone"] .guide-backdrop,
+.guide-root[data-guide-size="narrow"] .guide-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1040;
+        background: color-mix(in srgb, var(--guide-ink) 35%, transparent);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .24s var(--guide-ease);
+    }
+
+.guide-root[data-guide-size="phone"] .guide.is-open .guide-backdrop,
+.guide-root[data-guide-size="narrow"] .guide.is-open .guide-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-contents-toggle,
+.guide-root[data-guide-size="narrow"] .guide-contents-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 20px;
+        padding: 8px 14px;
+        font: inherit;
+        font-size: .9375rem;
+        font-weight: 600;
+        color: var(--guide-ink);
+        background: var(--guide-surface);
+        border: 1px solid var(--guide-line);
+        border-radius: var(--guide-radius);
+    }
+
+.guide-root[data-guide-size="phone"] .guide-contents-toggle:hover,
+.guide-root[data-guide-size="narrow"] .guide-contents-toggle:hover {
+        background: var(--guide-hover);
+    }
+
+
+/* Phone gutters until fitLayout has measured the real ones */
+@media (max-width: 575.98px) {
+    .guide-root:not([data-guide-fit]) .guide {
+        margin: -16px -12px;
+    }
+}
+
+/* fit: phone */
+@media (max-width: 575.98px) {
     .guide-main {
         padding: 20px 16px 56px;
     }
@@ -1983,6 +2101,28 @@ figure.guide-shot {
         grid-column: 1;
     }
 }
+
+/* The same, when the guide itself is phone sized */
+.guide-root[data-guide-size="phone"] .guide-main {
+        padding: 20px 16px 56px;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-title {
+        font-size: 1.75rem;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-lead {
+        font-size: 1.0625rem;
+    }
+
+.guide-root[data-guide-size="phone"] .guide-pager {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+.guide-root[data-guide-size="phone"] .guide-pager-link.is-next {
+        grid-column: 1;
+    }
+
 
 /* -- Moving between guide pages -- */
 

@@ -239,7 +239,8 @@ class GuideSettingsController extends Controller
     private function accessSection(Request $request, array &$changes): array
     {
         $roleModel = config('permission.models.role');
-        $roles = is_string($roleModel) && class_exists($roleModel) ? $roleModel::query()->get() : collect();
+        // Guide permissions live on one guard; roles of other guards cannot hold them
+        $roles = is_string($roleModel) && class_exists($roleModel) ? $roleModel::query()->where('guard_name', config('guide.access.guard', 'web'))->get() : collect();
         $layouts = $this->layouts(app(AppScan::class));
         $data = $this->check($request, 'access', [
             'roles' => ['array'],
@@ -280,7 +281,7 @@ class GuideSettingsController extends Controller
             $exists = $rule['by'] === 'role' ? $roles->contains('name', $rule['value']) : in_array($rule['value'], $this->permissionNames(), true);
 
             if (! $exists) {
-                throw ValidationException::withMessages(["rules.{$i}.value" => "There is no {$rule['by']} named \"{$rule['value']}\"."])->redirectTo($this->url('access'));
+                throw ValidationException::withMessages(["rules.{$i}.value" => "There is no {$rule['by']} named \"{$rule['value']}\"."])->errorBag('guide')->redirectTo($this->url('access'));
             }
 
             $rules[] = [$rule['by'] => $rule['value'], 'view' => $rule['view']];
@@ -295,7 +296,7 @@ class GuideSettingsController extends Controller
         [$disk, $where, $values] = $this->candidateDisk($request, $health, withValues: true);
 
         if (($problem = $health->probe($disk)) !== null) {
-            throw ValidationException::withMessages(['storage' => "Could not use {$where}. {$problem}"])->redirectTo($this->url('storage'));
+            throw ValidationException::withMessages(['storage' => "Could not use {$where}. {$problem}"])->errorBag('guide')->redirectTo($this->url('storage'));
         }
 
         $limits = $this->check($request, 'storage', [
@@ -427,11 +428,11 @@ class GuideSettingsController extends Controller
             $custom['path_style'] = $request->boolean('storage.custom.path_style');
 
             if (! $custom['key'] || ! $custom['secret']) {
-                throw ValidationException::withMessages(['storage.custom.key' => 'Enter the access key and the secret key.'])->redirectTo($this->url('storage'));
+                throw ValidationException::withMessages(['storage.custom.key' => 'Enter the access key and the secret key.'])->errorBag('guide')->redirectTo($this->url('storage'));
             }
 
             if (! self::canUseS3()) {
-                throw ValidationException::withMessages(['storage' => 'This app cannot talk to S3 yet. Add the package league/flysystem-aws-s3-v3 to the app first.'])->redirectTo($this->url('storage'));
+                throw ValidationException::withMessages(['storage' => 'This app cannot talk to S3 yet. Add the package league/flysystem-aws-s3-v3 to the app first.'])->errorBag('guide')->redirectTo($this->url('storage'));
             }
 
             $disk = Storage::build((array) $this->settings->customDisk($custom));
@@ -494,7 +495,7 @@ class GuideSettingsController extends Controller
             return [];
         }
 
-        return $roleModel::query()->with('permissions')->orderBy('name')->get()->map(fn ($role) => [
+        return $roleModel::query()->where('guard_name', config('guide.access.guard', 'web'))->with('permissions')->orderBy('name')->get()->map(fn ($role) => [
             'id' => $role->id,
             'name' => $role->name,
             'admin' => $this->access->roleIsAdmin($role),
@@ -561,7 +562,8 @@ class GuideSettingsController extends Controller
         $validator = Validator::make($request->all(), $rules, $messages);
 
         if ($validator->fails()) {
-            throw (new ValidationException($validator))->redirectTo($this->url($section));
+            // Own bag: app layouts that list $errors at the top would show these twice
+            throw (new ValidationException($validator))->errorBag('guide')->redirectTo($this->url($section));
         }
 
         return $validator->validated();
@@ -587,7 +589,7 @@ class GuideSettingsController extends Controller
 
     private function who(Request $request): string
     {
-        return (string) ($request->user()?->name ?? 'Someone');
+        return Access::nameOf($request->user());
     }
 
     private function url(string $section): string

@@ -22,7 +22,6 @@ class GuidePageRevision extends Model
         'visible_to' => 'array',
         'is_public' => 'boolean',
         'blocks' => 'array',
-        'published_by' => 'integer',
     ];
 
     public function page(): BelongsTo

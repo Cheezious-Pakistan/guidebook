@@ -1,4 +1,4 @@
-import { iconHtml } from './ui.js';
+import { iconHtml, fitLayout } from './ui.js';
 
 // User guide reader: contents drawer, smooth sections and "On this page".
 (function () {
@@ -375,3 +375,5 @@ import { iconHtml } from './ui.js';
         sections.forEach((section) => observer.observe(section));
     }
 })();
+
+fitLayout(document.querySelector('.guide-root'));

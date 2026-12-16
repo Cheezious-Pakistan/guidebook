@@ -1,5 +1,6 @@
 <?php
 
+use Cheezious\Guide\Support\UserColumn;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -14,15 +15,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $model = config('auth.providers.users.model');
-        $users = is_string($model) && class_exists($model) ? (new $model)->getTable() : 'users';
-
-        Schema::create('guide_settings', function (Blueprint $table) use ($users) {
+        Schema::create('guide_settings', function (Blueprint $table) {
             $table->id();
             $table->string('key', 100)->unique();
             $table->text('value');
             $table->boolean('encrypted')->default(false);
-            $table->foreignId('updated_by')->nullable()->constrained($users)->nullOnDelete();
+            UserColumn::add($table, 'updated_by');
             $table->timestamps();
         });
 

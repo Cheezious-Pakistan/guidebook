@@ -2,9 +2,11 @@
 
 namespace Cheezious\Guide\Tests\Feature;
 
+use Cheezious\Guide\Http\Requests\GuideMediaRequest;
 use Cheezious\Guide\Models\GuideChapter;
 use Cheezious\Guide\Models\GuideMedia;
 use Cheezious\Guide\Models\GuidePage;
+use Cheezious\Guide\Services\GuideMediaService;
 use Cheezious\Guide\Tests\Fixtures\User;
 use Cheezious\Guide\Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,6 +17,54 @@ use Spatie\Permission\Models\Role;
 class GuideEditorTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_uploads_lose_camera_details_but_keep_their_orientation(): void
+    {
+        Storage::fake();
+        $this->actingAs($this->editor());
+
+        // A phone photo: EXIF with the orientation and a place, and a comment
+        $jpeg = (string) file_get_contents(__DIR__.'/../Fixtures/photo.jpg');
+        $tiff = "MM\x00\x2A".pack('N', 8).pack('n', 1).pack('nnN', 0x0112, 3, 1).pack('nn', 6, 0).pack('N', 0).'GPS 31.5204N 74.3587E secret place';
+        $exif = "\xFF\xE1".pack('n', strlen($tiff) + 8)."Exif\0\0".$tiff;
+        $comment = "\xFF\xFE".pack('n', 17).'Camera of Ahmed';
+        $photo = "\xFF\xD8".$exif.$comment.substr($jpeg, 2);
+
+        $key = $this->postJson(route('guide.media.store'), ['file' => UploadedFile::fake()->createWithContent('photo.jpg', $photo)])->assertCreated()->json('key');
+        $stored = Storage::get(GuideMedia::where('key', $key)->value('path'));
+
+        $this->assertStringNotContainsString('secret place', $stored);
+        $this->assertStringNotContainsString('Camera of Ahmed', $stored);
+        $this->assertSame([30, 20], array_slice((array) getimagesizefromstring($stored), 0, 2), 'still a picture');
+        if (function_exists('exif_read_data')) {
+            $this->assertSame(6, exif_read_data('data://image/jpeg;base64,'.base64_encode($stored))['Orientation'] ?? null);
+        }
+
+        // A PNG with a text chunk
+        ob_start();
+        imagepng(imagecreatetruecolor(30, 20));
+        $png = (string) ob_get_clean();
+        $text = "Author\0Ahmed Khan";
+        $chunk = pack('N', strlen($text)).'tEXt'.$text.pack('N', crc32('tEXt'.$text));
+        $png = substr($png, 0, -12).$chunk.substr($png, -12);
+
+        $key = $this->postJson(route('guide.media.store'), ['file' => UploadedFile::fake()->createWithContent('screen.png', $png)])->assertCreated()->json('key');
+        $stored = Storage::get(GuideMedia::where('key', $key)->value('path'));
+        $this->assertStringNotContainsString('Ahmed Khan', $stored);
+        $this->assertNotFalse(imagecreatefromstring($stored), 'still a picture');
+        $this->assertSame(strlen($stored), GuideMedia::where('key', $key)->value('size'));
+    }
+
+    public function test_readers_learn_nothing_from_the_writing_screens(): void
+    {
+        $chapter = GuideChapter::create(['title' => 'One', 'slug' => 'one']);
+        $reader = $this->userWithPermissions(['view_guide']);
+
+        // The same answer whether the chapter exists or not, and before any input is checked
+        $this->actingAs($reader)->putJson(route('guide.chapters.update', $chapter), [])->assertForbidden();
+        $this->actingAs($reader)->putJson(route('guide.chapters.update', 999999), [])->assertForbidden();
+        $this->actingAs($reader)->postJson(route('guide.pages.store'), ['guide_chapter_id' => 999999])->assertForbidden();
+    }
 
     public function test_the_manager_needs_an_editing_permission(): void
     {
@@ -147,6 +197,13 @@ class GuideEditorTest extends TestCase
         $this->actingAs($editor)->postJson(route('guide.media.store'), [
             'file' => UploadedFile::fake()->createWithContent('photo.png', '<?php echo "not a picture";'),
         ])->assertStatus(422);
+
+        // PHP's own upload limit counts when it is below the setting, and is named
+        config(['guide.media.max_kb' => 10_000_000]);
+        $this->postJson(route('guide.media.store'), ['file' => UploadedFile::fake()->create('huge.png', GuideMediaService::maxKb() + 1, 'image/png')])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.file.0', 'The picture is too big. Use one under '.GuideMediaRequest::size(GuideMediaService::maxKb()).'.');
+        $this->assertLessThanOrEqual(intdiv(UploadedFile::getMaxFilesize(), 1024), GuideMediaService::maxKb());
 
         $key = $this->postJson(route('guide.media.store'), ['file' => UploadedFile::fake()->image('screen.png', 40, 30)])
             ->assertCreated()

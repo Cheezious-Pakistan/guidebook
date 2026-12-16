@@ -32,7 +32,7 @@
         @endcanany
 
         @can('view_activity_log')
-            <a href="{{ route('activity-logs.index') }}" id="logsLink" class="nav-link {{ request()->routeIs('activity-logs.*') ? 'active' : '' }}">
+            <a href="{{ route('activity-logs.index') }}" id="logsLink" class="nav-link {{ request()->routeIs('activity-logs.*') ? 'active' : '' }}" title="Activity Logs" data-bs-title="{{ __('Activity Logs') }}" data-tour="logs" aria-current="page">
                 <i class="bi bi-clock-history"></i> <span>Activity Logs</span>
             </a>
         @endcan

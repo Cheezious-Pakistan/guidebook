@@ -29,25 +29,43 @@
     box-sizing: border-box;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(button, input, select, textarea) {
+/*
+ * One class of specificity (.guide-root), so these win over an app's element rules
+ * (Bootstrap's reboot, a global "* { margin: 0 }") and lose to the package's own classes,
+ * which come later in the file.
+ */
+.guide-root :where(button, input, select, textarea) {
     font: inherit;
     color: inherit;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(h1, h2, h3, h4, p, ol, ul, figure) {
+.guide-root :where(h1, h2, h3, h4, p, ol, ul, figure) {
     margin-top: 0;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) button {
+.guide-root :where(button) {
     cursor: pointer;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :where(a) {
+.guide-root :where(a) {
     color: var(--guide-accent-text);
     text-underline-offset: 3px;
 }
 
-:where(.guide, .ge, .gm, .g-dialog) :focus-visible {
+.guide-root :where(a:hover) {
+    color: var(--guide-accent-strong);
+}
+
+.guide-root :where(img, svg) {
+    vertical-align: middle;
+}
+
+/* The browser centres a modal dialog with margin: auto; an app reset to 0 pins it top left */
+.guide-root :where(dialog) {
+    margin: auto;
+}
+
+.guide-root :focus-visible {
     outline: none;
     box-shadow: var(--guide-focus);
 }
