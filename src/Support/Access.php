@@ -3,8 +3,11 @@
 namespace Cheezious\Guide\Support;
 
 use Cheezious\Guide\Models\GuidePage;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
 use InvalidArgumentException;
 use Throwable;
 use WeakMap;
@@ -55,6 +58,21 @@ class Access
         }
 
         return $answer;
+    }
+
+    /** Can a guest be sent to a log in page: a route named login, or the app's redirectGuestsTo? */
+    public static function guestsCanLogIn(Request $request): bool
+    {
+        if (Route::has('login')) {
+            return true;
+        }
+
+        // Laravel's default redirectGuestsTo is route('login') itself, which fails here
+        try {
+            return (new AuthenticationException)->redirectTo($request) !== null;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     /** A person's name in messages and history, whatever the users table calls it. */

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+### Fixed
+
+- An app without a log in page (no route named `login` and no `redirectGuestsTo`, such as a new Laravel app before auth is added) gave guests a server error on `/guide` and `/guide/manage`, because Laravel failed while sending them to that page. Guests now get a plain "Log in to read the guide" (or "to use the guide") instead. Apps with a log in page keep sending guests there.
+
 ## 0.5.0
 
 The package is now **Guidebook**, open source under the MIT license, at `cheezious/guidebook` (github.com/Cheezious-Pakistan/guidebook). Inside nothing is renamed: the config is still `config/guide.php`, the address `/guide`, the commands `guide:*`, the tables `guide_*` and the namespace `Cheezious\Guide`.

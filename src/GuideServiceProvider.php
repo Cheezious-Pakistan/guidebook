@@ -8,6 +8,7 @@ use Cheezious\Guide\Console\PruneGuideMedia;
 use Cheezious\Guide\Console\UninstallCommand;
 use Cheezious\Guide\Http\Middleware\AddGuideHelpButton;
 use Cheezious\Guide\Http\Middleware\AddGuideLinkToLogin;
+use Cheezious\Guide\Http\Middleware\AnswerGuestsWithoutLogIn;
 use Cheezious\Guide\Http\Middleware\ApplyGuideSettings;
 use Cheezious\Guide\Http\Middleware\EnsureGuideWriter;
 use Cheezious\Guide\Install\AppScan;
@@ -23,6 +24,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\Events\MigrationEnded;
@@ -108,6 +110,8 @@ class GuideServiceProvider extends ServiceProvider
 
         // Before route model binding: a missing chapter must not answer differently from a forbidden one
         if (method_exists($kernel, 'addToMiddlewarePriorityBefore')) {
+            // Before the app's auth middleware, which would fail sending a guest to a missing log in page
+            $kernel->addToMiddlewarePriorityBefore(AuthenticatesRequests::class, AnswerGuestsWithoutLogIn::class);
             $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, ApplyGuideSettings::class);
             $kernel->addToMiddlewarePriorityBefore(SubstituteBindings::class, EnsureGuideWriter::class);
         }

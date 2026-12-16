@@ -7,6 +7,7 @@ use Cheezious\Guide\Models\GuidePage;
 use Cheezious\Guide\Services\GuideMediaService;
 use Cheezious\Guide\Services\GuideReader;
 use Cheezious\Guide\Services\GuideService;
+use Cheezious\Guide\Support\Access;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -90,7 +91,10 @@ class GuideController extends Controller
     private function denied(Request $request)
     {
         if ($request->user() === null) {
-            // The app's own handler sends visitors to its log in page (whatever it is called)
+            // The app's own handler sends visitors to its log in page (whatever it is called);
+            // an app without one would fail doing that
+            abort_unless(Access::guestsCanLogIn($request), 403, 'Log in to read the guide.');
+
             throw new AuthenticationException('Unauthenticated.', (array) config('guide.access.guard', 'web'));
         }
 

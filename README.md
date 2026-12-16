@@ -164,6 +164,7 @@ Logged-in people pass the checks your app puts on its screens before they see th
 - **Server-side filtering:** the reader receives only the pages, blocks and points meant for them; hidden parts are never sent, and search only matches text the reader may see.
 - **Visitors** are limited to `public.per_minute` requests a minute per address; logged-in people are not limited.
 - **Writing screens** answer "not allowed" before any input or address is checked, so a reader cannot tell which pages exist.
+- **Guests** are sent to your log in page (a route named `login`, or your `redirectGuestsTo`); an app without one gives them a plain "Log in to read the guide" instead of an error.
 - **Layouts:** a layout that yields the content section is extended; a component layout that prints `{{ $slot }}` gets the guide as its slot; visitors, and apps whose layout cannot be found, get the guide's own simple layout instead of an error.
 - **Fit:** in the browser the guide measures your sticky top bar, the padding around your content and the width it really has, and picks its phone, narrow, medium or wide layout from that, so it fits next to a wide sidebar too.
 
